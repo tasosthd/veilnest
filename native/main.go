@@ -191,7 +191,7 @@ func initCert() error {
 	if e != nil {
 		return e
 	}
-	cert := x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "Veilnest local helper"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(10, 0, 0), IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true}
+	cert := x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "Veilnest local helper"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(10, 0, 0), IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true}
 	der, e := x509.CreateCertificate(rand.Reader, &cert, &cert, &k.PublicKey, k)
 	if e != nil {
 		return e
