@@ -1,0 +1,10 @@
+node_modules/
+dist/
+native-dist/
+renderer/runtime.json
+.env
+*.pfx
+*.p12
+*.pem
+playwright-report/
+test-results/

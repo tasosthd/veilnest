@@ -1,0 +1,1 @@
+export default [{ignores:['dist/**','node_modules/**','native-dist/**']},{files:['**/*.mjs','**/*.js','**/*.cjs'],languageOptions:{ecmaVersion:'latest'},rules:{'no-unreachable':'error','no-dupe-keys':'error','no-constant-binary-expression':'error','no-debugger':'error'}}];

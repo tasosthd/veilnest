@@ -1,0 +1,119 @@
+{
+  "name": "veilnest",
+  "productName": "Veilnest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main/index.mjs",
+  "description": "Veilnest WireGuard VPN desktop client",
+  "author": "Veilnest",
+  "scripts": {
+    "start": "electron .",
+    "lint": "node scripts/check.mjs",
+    "test": "node --test test/core.test.mjs",
+    "test:e2e": "playwright test",
+    "prepare:renderer": "node scripts/prepare.mjs",
+    "build:native": "node scripts/build-native.mjs",
+    "dist": "npm run prepare:renderer && npm run build:native && electron-builder --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.6.2"
+  },
+  "devDependencies": {
+    "electron": "39.2.7",
+    "electron-builder": "26.0.12",
+    "@playwright/test": "1.57.0",
+    "eslint": "9.39.1"
+  },
+  "build": {
+    "appId": "com.veilnest.app",
+    "productName": "Veilnest",
+    "artifactName": "Veilnest-${version}-${os}-${arch}.${ext}",
+    "asar": true,
+    "files": [
+      "main/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native-dist",
+        "to": "native",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "scripts/install-helper.ps1",
+        "to": "install-helper.ps1"
+      },
+      {
+        "from": "scripts/install-helper.sh",
+        "to": "install-helper.sh"
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "tasosthd",
+      "repo": "veilnest",
+      "releaseType": "release"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "assets/icon.icns",
+      "hardenedRuntime": true,
+      "notarize": false,
+      "mergeASARs": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": true
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "protocols": [
+      {
+        "name": "Veilnest",
+        "schemes": [
+          "veilnest"
+        ]
+      }
+    ],
+    "afterSign": "scripts/notarize.cjs"
+  }
+}
