@@ -1,0 +1,122 @@
+name: Veilnest release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '**.zip', '.github/workflows/import-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: veilnest-releases
+  cancel-in-progress: false
+jobs:
+  release:
+    if: ${{ vars.VEILNEST_API_URL != '' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[bootstrap]')) }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate release configuration
+        env:
+          VEILNEST_API_URL: ${{ vars.VEILNEST_API_URL }}
+          BACKEND_REPO_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+        run: |
+          test -f package.json || { echo 'Import source first'; exit 1; }
+          test -n "$BACKEND_REPO_TOKEN" || { echo 'Set BACKEND_REPO_TOKEN (read-only private backend repository token)'; exit 1; }
+          npm run prepare:renderer
+      - run: test -f package-lock.json || npm install --package-lock-only --ignore-scripts
+      - run: npm ci
+      - run: npm run lint && npx eslint . && npm test
+      - name: Require real backend integration tests
+        env:
+          BACKEND_REPO_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$BACKEND_REPO_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.extraHeader="Authorization: Basic $auth" clone --depth 1 https://github.com/tasosthd/veilnest-backend.git "$RUNNER_TEMP/veilnest-backend"
+          echo "VEILNEST_BACKEND_DIR=$RUNNER_TEMP/veilnest-backend" >> "$GITHUB_ENV"
+      - run: xvfb-run -a npm run test:e2e
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: go test ./...
+        working-directory: native
+      - name: Test packaged Linux build (not distributed)
+        env:
+          VEILNEST_API_URL: https://example.invalid
+        run: |
+          npm run prepare:renderer
+          npm run build:native
+          npx electron-builder --linux dir --publish never
+          VEILNEST_PACKAGED_EXECUTABLE="$PWD/dist/linux-unpacked/veilnest" xvfb-run -a npm run test:e2e
+      - id: version
+        run: |
+          git fetch --tags
+          existing=$(git tag --points-at "$GITHUB_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -n "$existing" ]; then version=${existing#v}; else
+            latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+            if [ -z "$latest" ]; then version=0.1.0; else version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(`${a}.${b}.${c+1}`)' "$latest"); fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" --target "$GITHUB_SHA" --title "Veilnest $version (engineering preview)" --generate-notes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock
+          path: package-lock.json
+  build:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VEILNEST_API_URL: ${{ vars.VEILNEST_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-lock
+      - run: npm ci
+      - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
+      - run: npm run prepare:renderer && npm run build:native
+      - name: Optional signing environment
+        shell: bash
+        env:
+          MAC_CERT: ${{ secrets.CSC_LINK }}
+          MAC_PASS: ${{ secrets.CSC_KEY_PASSWORD }}
+          MAC_ID: ${{ secrets.APPLE_ID }}
+          MAC_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          MAC_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          WIN_CERT: ${{ secrets.WIN_CSC_LINK }}
+          WIN_PASS: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            if [[ -n "$MAC_CERT" ]]; then echo "CSC_LINK=$MAC_CERT" >> "$GITHUB_ENV"; else echo CSC_IDENTITY_AUTO_DISCOVERY=false >> "$GITHUB_ENV"; fi
+            [[ -z "$MAC_PASS" ]] || echo "CSC_KEY_PASSWORD=$MAC_PASS" >> "$GITHUB_ENV"
+            if [[ -n "$MAC_CERT" && -n "$MAC_ID" && -n "$MAC_APP_PASSWORD" && -n "$MAC_TEAM" ]]; then
+              echo "APPLE_ID=$MAC_ID" >> "$GITHUB_ENV"; echo "APPLE_APP_SPECIFIC_PASSWORD=$MAC_APP_PASSWORD" >> "$GITHUB_ENV"; echo "APPLE_TEAM_ID=$MAC_TEAM" >> "$GITHUB_ENV"
+            fi
+          else
+            [[ -z "$WIN_CERT" ]] || echo "WIN_CSC_LINK=$WIN_CERT" >> "$GITHUB_ENV"
+            [[ -z "$WIN_PASS" ]] || echo "WIN_CSC_KEY_PASSWORD=$WIN_PASS" >> "$GITHUB_ENV"
+          fi
+      - name: Build and publish
+        run: npx electron-builder --publish always
