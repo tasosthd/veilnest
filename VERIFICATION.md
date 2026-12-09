@@ -15,3 +15,7 @@
 
 ## Release decision
 Engineering preview source only. Do not sell or distribute to consumers as a proven secure VPN. Complete the documented release gates first.
+
+## Follow-up verification — Windows service and network safety
+
+The installer checks the SYSTEM startup task and cleans up orphaned helper processes from the exact installed path. The app retries only read-only status probes on transient transport errors. CI exercises the task stop/start lifecycle with authenticated HTTPS, not a physical reboot. On a real Windows machine, disconnect, reboot, sign in without elevation, connect, and compare the app's public IP with an independent IP check. Run DNS and IPv6 leak tests on each supported network type. For Windows kill-switch testing, use a disposable test machine or a local console: establish a tunnel, observe continuous traffic, temporarily interrupt only the VPN endpoint while keeping the underlying network available, verify no traffic escapes through the original public IP, restore the endpoint and verify recovery. Also test sleep/resume and process failure. A normal manual disconnect is not a kill-switch failure test. Record results; do not claim no leaks or a verified kill switch from a handshake alone.
