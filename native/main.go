@@ -81,11 +81,17 @@ func validateConfig(s string, kill bool) error {
 	if len(lines) != 10 || lines[0] != "[Interface]" || lines[4] != "" || lines[5] != "[Peer]" || lines[9] != "PersistentKeepalive = 25" {
 		return errors.New("Invalid configuration structure")
 	}
-	patterns := map[int]string{1: `^PrivateKey = [A-Za-z0-9+/]{43}=$`, 2: `^Address = 10\.77\.[0-9]{1,3}\.[0-9]{1,3}/32, fd[0-9a-f]{2}:[0-9a-f]+:[0-9a-f]+::[0-9a-f]+/128$`, 3: `^DNS = 10\.77\.[0-9]{1,3}\.1$`, 6: `^PublicKey = [A-Za-z0-9+/]{43}=$`, 7: `^Endpoint = [0-9.]+:[0-9]{1,5}$`}
+	patterns := map[int]string{1: `^PrivateKey = [A-Za-z0-9+/]{43}=$`, 2: `^Address = 10\.77\.[0-9]{1,3}\.[0-9]{1,3}/32, fd[0-9a-f]{2}:[0-9a-f]+:[0-9a-f]+::[0-9a-f]+/128$`, 3: `^DNS = 10\.(77|78)\.[0-9]{1,3}\.1$`, 6: `^PublicKey = [A-Za-z0-9+/]{43}=$`, 7: `^Endpoint = [0-9.]+:[0-9]{1,5}$`}
 	for i, p := range patterns {
 		if !regexp.MustCompile(p).MatchString(lines[i]) {
 			return errors.New("Invalid tunnel field")
 		}
+	}
+	address := strings.Split(strings.TrimPrefix(lines[2], "Address = "), ", ")[0]
+	ip, _, err := net.ParseCIDR(address)
+	dns := net.ParseIP(strings.TrimPrefix(lines[3], "DNS = "))
+	if err != nil || ip.To4() == nil || dns.To4() == nil || ip.To4()[2] != dns.To4()[2] {
+		return errors.New("DNS must belong to the selected node")
 	}
 	host, port, e := net.SplitHostPort(strings.TrimPrefix(lines[7], "Endpoint = "))
 	p, _ := strconv.Atoi(port)
@@ -195,6 +201,19 @@ func status() (bool, bool) {
 	}
 	return true, false
 }
+// Read counters only; no destinations, browsing history or private keys.
+func parseTransfer(out string) (uint64, uint64, bool) {
+	var rx, tx uint64
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 { return 0, 0, false }
+		r, e := strconv.ParseUint(f[1], 10, 64)
+		t, e2 := strconv.ParseUint(f[2], 10, 64)
+		if e != nil || e2 != nil || r > ^uint64(0)-rx || t > ^uint64(0)-tx { return 0, 0, false }
+		rx += r; tx += t
+	}
+	return rx, tx, true
+}
 func initCert() error {
 	if e := os.MkdirAll(root, 0700); e != nil {
 		return e
@@ -250,7 +269,15 @@ func run() error {
 		switch r.URL.Path {
 		case "/status":
 			up, hs := status()
-			reply(200, map[string]bool{"up": up, "handshake": hs})
+			result := map[string]any{"up": up, "handshake": hs}
+			if up {
+				if i := iface(); i != "" {
+					if out, err := command(wg(), "show", i, "transfer"); err == nil {
+						if rx, tx, ok := parseTransfer(out); ok { result["rx"] = rx; result["tx"] = tx }
+					}
+				}
+			}
+			reply(200, result)
 		case "/disconnect":
 			if e := stop(); e != nil {
 				reply(500, map[string]string{"error": e.Error()})

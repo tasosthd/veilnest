@@ -81,7 +81,8 @@
       "icon": "assets/icon.icns",
       "hardenedRuntime": true,
       "notarize": false,
-      "mergeASARs": true
+      "mergeASARs": true,
+      "x64ArchFiles": "**/native/**/veilnest-helper"
     },
     "win": {
       "target": [

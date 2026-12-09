@@ -21,16 +21,7 @@ try{
   if(Get-NetTCPConnection -LocalPort 47683 -State Listen -ErrorAction SilentlyContinue){throw 'VPN service failed to stop'}
   Start-ScheduledTask -TaskName VeilnestHelper -TaskPath '\'
   $token=(Get-Content -LiteralPath "$root\client\helper-token" -Raw).Trim()
-  if($token -notmatch '^[a-f0-9]{64}
-}finally{
-  Get-Process -Name Veilnest -ErrorAction SilentlyContinue | Stop-Process -Force
-  $uninstaller=Join-Path $app 'Uninstall Veilnest.exe'
-  if(-not (Test-Path -LiteralPath $uninstaller)){throw 'Uninstaller missing'}
-  $p=Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
-  if($p.ExitCode -ne 0){throw "Uninstaller failed: $($p.ExitCode)"}
-  if((Get-ScheduledTask -TaskName VeilnestHelper -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $root)){throw 'Uninstall did not remove the connection service'}
-}
-){throw 'Invalid service credential'}
+  if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid service credential'}
   $curl=Join-Path $env:SystemRoot 'System32\curl.exe'
   $request=@('url = "https://127.0.0.1:47683/status"','request = "POST"',('cacert = "'+$root.Replace('\','/')+'/client/helper-cert.pem"'),('header = "Authorization: Bearer '+$token+'"'),'header = "Content-Type: application/json"','data = "{}"') -join "`n"
   $ready=$false

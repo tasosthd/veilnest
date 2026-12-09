@@ -50,3 +50,9 @@ func TestCertificate(t *testing.T) {
 		t.Fatal("overwrote credentials")
 	}
 }
+
+func TestTransfer(t *testing.T) {
+ rx, tx, ok := parseTransfer("peer 100 200\npeer2 50 20")
+ if !ok || rx != 150 || tx != 220 { t.Fatal("incorrect transfer") }
+ if _, _, ok := parseTransfer("peer -1 20"); ok { t.Fatal("accepted invalid counter") }
+}
