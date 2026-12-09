@@ -19,7 +19,7 @@ async function api(method,path,body){
  if(cookie)headers.Cookie='veilnest='+cookie.value;
  // Main-process Node HTTP transport avoids Chromium cross-origin request enforcement.
  // Renderer has no network bridge beyond the validated IPC methods.
- const r=await globalThis.fetch(url,{method,headers,redirect:'error',signal:AbortSignal.timeout(12000),...(body?{body:JSON.stringify(body)}:{})});
+ const r=await globalThis.fetch(url,{method,headers,redirect:'error',signal:AbortSignal.timeout(path.startsWith('/v1/billing/')?40000:12000),...(body?{body:JSON.stringify(body)}:{})});
  const j=await r.json();
  if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});
  for(const value of r.headers.getSetCookie()){
