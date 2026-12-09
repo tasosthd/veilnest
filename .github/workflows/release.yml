@@ -97,6 +97,15 @@ jobs:
       - run: npm ci
       - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
       - run: npm run prepare:renderer && npm run build:native
+      - name: Parse PowerShell installer scripts
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-ChildItem scripts -Filter '*.ps1' | ForEach-Object {
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors) | Out-Null
+            if($errors.Count){$errors | Format-List; throw "PowerShell parse failed: $($_.Name)"}
+          }
       - name: Package verified WireGuard binaries
         if: runner.os == 'Windows'
         shell: powershell
