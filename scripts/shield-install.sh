@@ -41,9 +41,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-echo "Downloading HaGeZi Light domain list..."
-source=https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/light.txt
-curl --fail --silent --show-error --location --proto '=https' --max-time 120 --max-filesize 30000000 "$source" -o "$tmp/list"
+echo "Downloading HaGeZi Light domain list from its documented CDN..."
+source=https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/light-onlydomains.txt
+curl --fail --silent --show-error --location --retry 2 --proto '=https' --max-time 120 --max-filesize 30000000 "$source" -o "$tmp/list"
 LC_ALL=C awk '
 {
   sub(/\r$/,""); sub(/^[ \t]+/,""); sub(/[ \t]+$/,"");
@@ -74,6 +74,7 @@ dig @10.77.1.1 example.org A +short +time=5 +tries=2 | grep -E '^[0-9]+(\.[0-9]+
 created=1
 install -d -m 755 "$dir"
 install -m 644 "$tmp/zones.conf" "$dir/zones.conf"
+install -m 644 "$tmp/list" "$dir/domains-source.txt"
 printf '%s\n' "$source" > "$dir/source.txt"
 cat > "$dir/unbound.conf" <<'CONF'
 server:
