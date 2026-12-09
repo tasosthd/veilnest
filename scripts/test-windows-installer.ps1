@@ -15,32 +15,42 @@ try{
   if(Get-Service -Name WireGuardManager -ErrorAction SilentlyContinue){throw 'Unexpected standalone WireGuard manager'}
   $task=Get-ScheduledTask -TaskName VeilnestHelper -TaskPath '\' -ErrorAction Stop
   if(-not @($task.Triggers | Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger' -and $_.Enabled}).Count){throw 'Missing enabled startup trigger'}
-  # Simulate the service lifecycle without rebooting the hosted CI runner.
+  # Wait for Task Scheduler to finish stopping the process, not just for its socket to close.
   Stop-ScheduledTask -TaskName VeilnestHelper -TaskPath '\'
-  for($i=0;$i -lt 30;$i++){if(-not (Get-NetTCPConnection -LocalPort 47683 -State Listen -ErrorAction SilentlyContinue)){break};Start-Sleep -Milliseconds 500}
-  if(Get-NetTCPConnection -LocalPort 47683 -State Listen -ErrorAction SilentlyContinue){throw 'VPN service failed to stop'}
-  Start-ScheduledTask -TaskName VeilnestHelper -TaskPath '\'
-  $token=(Get-Content -LiteralPath "$root\client\helper-token" -Raw).Trim()
-  if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid service credential'}
-  $curl=Join-Path $env:SystemRoot 'System32\curl.exe'
-  $request=@('url = "https://127.0.0.1:47683/status"','request = "POST"',('cacert = "'+$root.Replace('\','/')+'/client/helper-cert.pem"'),('header = "Authorization: Bearer '+$token+'"'),'header = "Content-Type: application/json"','data = "{}"') -join "`n"
-  # Windows PowerShell can prepend a UTF-8 BOM to native stdin, which curl
-  # interprets as part of the first config key. Use explicit BOM-free encoding.
-  $OutputEncoding=New-Object System.Text.UTF8Encoding($false)
-  $ready=$false
-  for($i=0;$i -lt 20;$i++){
-    $reply=$null
-    $curlExit=-1
-    try {
-      $reply=$request | & $curl --config - --silent --fail --max-time 2 --noproxy '*' 2>$null
-      $curlExit=$LASTEXITCODE
-    } catch {
-      # A restarting helper may not yet accept TLS connections. Retry without logging credentials.
-    }
-    if($curlExit -eq 0){try{$status=$reply|ConvertFrom-Json;if($status.up -eq $false -and $status.handshake -eq $false){$ready=$true;break}}catch{}}
+  $stopped=$false
+  for($i=0;$i -lt 60;$i++){
+    $state=(Get-ScheduledTask -TaskName VeilnestHelper -TaskPath '\').State
+    $listener=Get-NetTCPConnection -LocalPort 47683 -State Listen -ErrorAction SilentlyContinue
+    if($state -eq 'Ready' -and -not $listener){$stopped=$true;break}
     Start-Sleep -Milliseconds 500
   }
-  if(-not $ready){throw 'VPN service failed authenticated restart check'}
+  if(-not $stopped){throw 'VPN service failed to stop and return to Ready state'}
+  Start-ScheduledTask -TaskName VeilnestHelper -TaskPath '\'
+  # Exercise the actual desktop HTTPS client with the installed certificate and token.
+  # Node is already installed on the CI runner. Never disable TLS verification.
+  $probe=@'
+import {createHelper,waitForHelper} from './main/helper.mjs';
+try {
+  const helper=createHelper(false);
+  const status=await waitForHelper(()=>helper.status(),{attempts:60});
+  if(status.up!==false || status.handshake!==false) throw Error('Unexpected tunnel state after restart');
+  console.log('Authenticated desktop helper status passed');
+} catch(error) {
+  console.error('Desktop helper restart probe failed: '+(error.code||error.message));
+  process.exitCode=1;
+}
+'@
+  $OutputEncoding=New-Object System.Text.UTF8Encoding($false)
+  try {
+    $probe | & node --input-type=module
+    if($LASTEXITCODE -ne 0){throw 'VPN service failed authenticated restart check'}
+  } catch {
+    $task=Get-ScheduledTask -TaskName VeilnestHelper -TaskPath '\'
+    $info=Get-ScheduledTaskInfo -TaskName VeilnestHelper -TaskPath '\'
+    $listening=[bool](Get-NetTCPConnection -LocalPort 47683 -State Listen -ErrorAction SilentlyContinue)
+    Write-Host "Helper task state: $($task.State); last task result: $($info.LastTaskResult); listening: $listening"
+    throw
+  }
   Write-Host 'Clean-install and service restart checks passed.'
 }finally{
   Get-Process -Name Veilnest -ErrorAction SilentlyContinue | Stop-Process -Force
