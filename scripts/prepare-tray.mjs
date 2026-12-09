@@ -1,0 +1,1 @@
+import {mkdirSync,writeFileSync} from 'node:fs';import {join} from 'node:path';import {trayIco} from '../main/tray-icon.mjs';mkdirSync('tray-dist',{recursive:true});for(const phase of ['disconnected','connected','connecting','disconnecting','error'])writeFileSync(join('tray-dist',phase+'.ico'),trayIco(phase));

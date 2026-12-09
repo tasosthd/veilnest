@@ -50,6 +50,10 @@
       {
         "from": "scripts/install-helper.sh",
         "to": "install-helper.sh"
+      },
+      {
+        "from": "tray-dist",
+        "to": "tray"
       }
     ],
     "directories": {

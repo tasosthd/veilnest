@@ -8,3 +8,5 @@ renderer/runtime.json
 *.pem
 playwright-report/
 test-results/
+
+tray-dist/
