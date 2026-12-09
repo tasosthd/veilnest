@@ -44,10 +44,6 @@
         ]
       },
       {
-        "from": "scripts/install-helper.ps1",
-        "to": "install-helper.ps1"
-      },
-      {
         "from": "scripts/install-helper.sh",
         "to": "install-helper.sh"
       },
@@ -97,12 +93,27 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "engine-dist",
+          "to": "engine"
+        },
+        {
+          "from": "scripts/windows-setup.ps1",
+          "to": "windows-setup.ps1"
+        },
+        {
+          "from": "ENGINE-NOTICES.md",
+          "to": "ENGINE-NOTICES.md"
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false,
-      "allowElevation": true
+      "perMachine": true,
+      "allowElevation": true,
+      "include": "scripts/installer.nsh"
     },
     "linux": {
       "target": [

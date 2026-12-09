@@ -97,6 +97,10 @@ jobs:
       - run: npm ci
       - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
       - run: npm run prepare:renderer && npm run build:native
+      - name: Package verified WireGuard binaries
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\package-engine.ps1
       - name: Optional signing environment
         shell: bash
         env:

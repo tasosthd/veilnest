@@ -48,6 +48,11 @@ func command(path string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 func windowsTools(name string) string {
+	bundled := filepath.Join(root, "tools", name)
+	if _, err := os.Stat(bundled); err == nil {
+		return bundled
+	}
+	// Legacy manual installs continue working until migrated by the installer.
 	return filepath.Join(os.Getenv("ProgramFiles"), "WireGuard", name)
 }
 func wgQuick() string    { return filepath.Join(root, "tools", "wg-quick") }
@@ -99,17 +104,31 @@ func validateConfig(s string, kill bool) error {
 	}
 	return nil
 }
+func windowsServiceExists() (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := exec.CommandContext(ctx, filepath.Join(os.Getenv("SystemRoot"), "System32", "sc.exe"), "query", "WireGuardTunnel$veilnest").CombinedOutput()
+	if err == nil { return true, nil }
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if exit.ExitCode() == 1060 { return false, nil }
+		if exit.ExitCode() == 1072 { return true, nil }
+	}
+	return false, errors.New("Cannot verify Veilnest tunnel service state")
+}
 func stop() error {
 	if runtime.GOOS == "windows" {
-		_, e := command(windowsTools("wireguard.exe"), "/uninstalltunnelservice", "veilnest")
-		if e != nil {
-			out, qe := command("C:\\Windows\\System32\\sc.exe", "query", "WireGuardTunnel$veilnest")
-			if qe == nil && strings.Contains(out, "STATE") {
-				return errors.New("Tunnel service could not be removed")
+		exists, e := windowsServiceExists()
+		if e != nil { return e }
+		if exists {
+			_, _ = command(windowsTools("wireguard.exe"), "/uninstalltunnelservice", "veilnest")
+			for i := 0; i < 20; i++ {
+				exists, e = windowsServiceExists()
+				if e != nil { return e }
+				if !exists { break }
+				time.Sleep(500 * time.Millisecond)
 			}
-			if active {
-				return e
-			}
+			if exists { return errors.New("Tunnel service could not be removed") }
 		}
 	} else if runtime.GOOS == "darwin" {
 		if iface() != "" {

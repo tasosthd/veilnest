@@ -45,7 +45,7 @@ npm start
 npm run dist
 ```
 
-Replace `YOUR-RAILWAY-DOMAIN` with actual domain. The production app refuses an absent/non-HTTPS API origin. The native helper is **not** installed by the one-click NSIS/DMG at this stage; see the admin installation below. Sign in, verify email, see online locations after provisioning. The UI shows an honest error if the helper is not installed. No real tunnel on Linux (CI only). Test commands, with backend at `../veilnest-backend`:
+Replace `YOUR-RAILWAY-DOMAIN` with actual domain. The production app refuses an absent/non-HTTPS API origin. Windows NSIS installs the private VPN engine and background service automatically; macOS still requires its engineering-preview setup. Sign in, verify email, see online locations after provisioning. The UI shows an honest error if the helper is not installed. No real tunnel on Linux (CI only). Test commands, with backend at `../veilnest-backend`:
 
 ```bash
 npm test
@@ -56,28 +56,13 @@ The E2E suite uses actual backend code with a fake email delivery, signed mock n
 
 ## 3. Native helper installation (preview only)
 
-The helper is a Go binary with certificate-verified TLS on loopback and an authenticated local credential. Only the main process can use it via a narrow IPC API. It validates the exact WireGuard config shape, never executes arbitrary renderer-supplied commands, writes config inside a protected root-owned directory, and uses the official WireGuard tunnel implementation. A watchdog attempts cleanup after 90 seconds without authenticated app heartbeat. The installer scripts require administrative privileges, and should only be used with trusted built/signed files. **For public launch, replace manual setup with signed, authenticated installer integration, OS-managed privilege checks and independent review.** Same-user malware is outside the threat model. The helper certificate/key and client token are generated once at install.
+The helper is a Go binary with certificate-verified TLS on loopback and an authenticated local credential. Only the main process can use it via a narrow IPC API. It validates the exact WireGuard config shape, never executes arbitrary renderer-supplied commands, writes config inside a protected root-owned directory, and uses the official WireGuard tunnel implementation. A watchdog attempts cleanup after 90 seconds without authenticated app heartbeat. The installer scripts require administrative privileges, and should only be used with trusted built/signed files. **For public launch, replace manual setup with signed, authenticated installer integration, OS-managed privilege checks and independent review.** Same-user malware is outside the threat model. The helper certificate/key and client token are generated during installation.
 
 ### Windows 10/11
-1. Install the official signed WireGuard from https://www.wireguard.com/install/ . Ensure its `wireguard.exe` and `wg.exe` are under Program Files/WireGuard. Use a matching architecture.
-2. Install Veilnest NSIS or build from source. In regular PowerShell run `whoami` and `$env:LOCALAPPDATA` to identify the intended desktop user. Locate `install-helper.ps1` and `native/x64/veilnest-helper.exe` or `native/arm64/veilnest-helper.exe` under the installed app's `resources` folder (or `scripts/` and `native-dist/` in source). Verify file signatures and integrity before elevation; unsigned preview is for your own isolated test machine only.
-3. In an Administrator PowerShell (same machine), execute the following from the trusted resources directory, replacing the account/path with the output from step 2:
 
-```powershell
-.\install-helper.ps1 -HelperExe '.\native\x64\veilnest-helper.exe' -ClientUser 'COMPUTER\YourUser' -ClientLocalAppData 'C:\Users\YourUser\AppData\Local'
-```
+Use the machine-wide Veilnest installer, approve the Windows UAC prompt, and open Veilnest. No standalone WireGuard installation, GUI, or PowerShell commands are required. The installer uses a private, Authenticode-verified copy of WireGuard Windows 1.1.1 and wg.exe, from the official MSI, and provisions VeilnestHelper as a protected SYSTEM task. The driver and temporary tunnel service are still necessary operating system components. Setup authorizes the installing interactive Windows user's SID only. If another Windows user needs access, an administrator must rerun the installer in that user's session. On upgrade, the old helper is stopped and replaced only after confirming the Veilnest tunnel has been removed. On uninstall, only the Veilnest tunnel, task and private engine directory are removed; other WireGuard installations are left alone.
 
-If running from source, substitute `scripts\install-helper.ps1` and `native-dist\x64\veilnest-helper.exe`. The script provisions a SYSTEM scheduled task at boot; the actual WireGuard tunnel uses the official `WireGuardTunnel$veilnest` service. This is not a custom SCM service and there is no automated elevation from the app. The official WireGuard `/0` routes enable its tunnel-specific blocking behavior when selected; turning off the toggle uses split default routes. Actual Windows firewall and IPv6 behavior are unverified. No always-on permanent firewall after disconnection. Official driver signing is already supplied by WireGuard; your own helper and installer still need signing.
-
-Emergency recovery if disconnected UI cannot restore network, in Administrator PowerShell:
-
-```powershell
-Stop-ScheduledTask -TaskName VeilnestHelper
-& "$env:ProgramFiles\WireGuard\wireguard.exe" /uninstalltunnelservice veilnest
-& "$env:ProgramFiles\VeilnestHelper\veilnest-helper.exe" recover "$env:ProgramFiles\VeilnestHelper"
-```
-
-If uninstalling, additionally unregister the task (`Unregister-ScheduledTask -TaskName VeilnestHelper -Confirm:$false`), remove only the VeilnestHelper directory after confirming tunnel service removal, remove helper-token/helper-cert.pem from the desktop user's Veilnest local app data, uninstall app. Do not reset unrelated Windows firewall rules. Reinstall helper to restore service. If Windows Installer/SmartScreen blocks unsigned software, do not instruct consumers to bypass it.
+For a local Windows build, run `powershell -NoProfile -File scripts/package-engine.ps1` before packaging. The build downloads and extracts official signed packages for x64 and arm64 without installing WireGuard's standalone app. Do not distribute unsigned previews to customers. Clean Windows installer/upgrade/uninstall, ARM64 extraction, driver initialization, UAC, actual VPN operation and leak testing remain release gates. For an installation error, rerun the latest trusted installer to repair.
 
 ### macOS (Intel and Apple Silicon)
 1. Install trusted WireGuard CLI (`brew install wireguard-tools wireguard-go`) using Homebrew on your development Mac. Verify the tools and helper binaries before elevating. A release must package and sign vetted tools instead of trusting arbitrary paths. `wg-quick` will be copied into root-owned storage along with `wg` and `wireguard-go`; no root execution from a user-writable Homebrew folder afterward.
@@ -101,9 +86,9 @@ If uninstalling, after successful recovery remove `/Library/LaunchDaemons/com.ve
 
 ## 4. Releases and signing
 
-- Windows: one-click per-user NSIS x64/arm64; Mac universal DMG+ZIP. Build matrices specified in `.github/workflows/release.yml`. Native helpers built separately for both architectures and included as resources. Signing not verified. Set `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` for Windows; configure a trustworthy code-signing certificate/service. Set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for macOS. Secrets are exported only if non-empty; unsigned Mac disables identity discovery. Notarization hook skips missing credentials. Inspect signed nested helpers and all executables separately; electron-builder's app signing does not prove that the Windows helper resource itself has an Authenticode signature. A public release requires this verification and a signed installer path. Apple notarization credentials alone do not sign code.
+- Windows: one-click machine-wide NSIS x64/arm64; Mac universal DMG+ZIP. Build matrices specified in `.github/workflows/release.yml`. Native helpers built separately for both architectures and included as resources. Signing not verified. Set `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` for Windows; configure a trustworthy code-signing certificate/service. Set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for macOS. Secrets are exported only if non-empty; unsigned Mac disables identity discovery. Notarization hook skips missing credentials. Inspect signed nested helpers and all executables separately; electron-builder's app signing does not prove that the Windows helper resource itself has an Authenticode signature. A public release requires this verification and a signed installer path. Apple notarization credentials alone do not sign code.
 - Auto updater uses GitHub releases with autoDownload, card progress and explicit restart. Auto-install-on-quit is enabled only after a successful disconnect to prevent losing network or updating mid-transition; an update restart is refused while the tunnel is not disconnected. Background status is quiet until ready. Linux test build doesn't get a published release. Actual downloaded update, signature and relaunch have not been tested; macOS auto-update generally requires signing. Verify old-to-new version across architectures and ensure assets/metadata match. Update errors should never be interpreted as protection status.
-- No automatic elevated helper update; use separate signed migration/upgrade installer before changing helper protocol. The app can work with an installed matching helper. Release pipeline must be exercised in GitHub before calling it successful. For CI credentials, protect workflow branches and review supply chain changes.
+- Windows NSIS performs elevated helper migration during updates; macOS still requires separate helper maintenance. The app can work with an installed matching helper. Release pipeline must be exercised in GitHub before calling it successful. For CI credentials, protect workflow branches and review supply chain changes.
 
 ## 5. What is done versus what is still required
 
