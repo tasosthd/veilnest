@@ -122,5 +122,12 @@ jobs:
             [[ -z "$WIN_CERT" ]] || echo "WIN_CSC_LINK=$WIN_CERT" >> "$GITHUB_ENV"
             [[ -z "$WIN_PASS" ]] || echo "WIN_CSC_KEY_PASSWORD=$WIN_PASS" >> "$GITHUB_ENV"
           fi
+      - name: Build Windows installer for clean-install check
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Verify install and uninstall
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\test-windows-installer.ps1
       - name: Build and publish
         run: npx electron-builder --publish always
