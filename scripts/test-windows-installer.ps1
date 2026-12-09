@@ -24,10 +24,20 @@ try{
   if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid service credential'}
   $curl=Join-Path $env:SystemRoot 'System32\curl.exe'
   $request=@('url = "https://127.0.0.1:47683/status"','request = "POST"',('cacert = "'+$root.Replace('\','/')+'/client/helper-cert.pem"'),('header = "Authorization: Bearer '+$token+'"'),'header = "Content-Type: application/json"','data = "{}"') -join "`n"
+  # Windows PowerShell can prepend a UTF-8 BOM to native stdin, which curl
+  # interprets as part of the first config key. Use explicit BOM-free encoding.
+  $OutputEncoding=New-Object System.Text.UTF8Encoding($false)
   $ready=$false
   for($i=0;$i -lt 20;$i++){
-    $reply=$request | & $curl --config - --silent --fail --max-time 2 --noproxy '*' 2>$null
-    if($LASTEXITCODE -eq 0){try{$status=$reply|ConvertFrom-Json;if($status.up -eq $false -and $status.handshake -eq $false){$ready=$true;break}}catch{}}
+    $reply=$null
+    $curlExit=-1
+    try {
+      $reply=$request | & $curl --config - --silent --fail --max-time 2 --noproxy '*' 2>$null
+      $curlExit=$LASTEXITCODE
+    } catch {
+      # A restarting helper may not yet accept TLS connections. Retry without logging credentials.
+    }
+    if($curlExit -eq 0){try{$status=$reply|ConvertFrom-Json;if($status.up -eq $false -and $status.handshake -eq $false){$ready=$true;break}}catch{}}
     Start-Sleep -Milliseconds 500
   }
   if(-not $ready){throw 'VPN service failed authenticated restart check'}
