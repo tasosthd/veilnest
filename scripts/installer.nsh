@@ -11,6 +11,18 @@
     SetErrorLevel 1
     Abort
   ${EndIf}
+  ; Refresh only Veilnest's installer-created shortcuts with the new icon resource.
+  ; The application identity and executable target stay the same.
+  ${If} ${FileExists} "$newStartMenuLink"
+    CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\tray\Veilnest-brand-v2.ico" 0 "" "" "${APP_DESCRIPTION}"
+    WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$newStartMenuLink", p 0)'
+  ${EndIf}
+  ${If} ${FileExists} "$newDesktopLink"
+    CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\tray\Veilnest-brand-v2.ico" 0 "" "" "${APP_DESCRIPTION}"
+    WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$newDesktopLink", p 0)'
+  ${EndIf}
 !macroend
 
 !macro customUnInstall

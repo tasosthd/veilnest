@@ -10,6 +10,24 @@ try{
   foreach($file in @("$root\tools\wireguard.exe","$root\tools\wg.exe","$root\veilnest-helper.exe","$root\client\helper-token","$root\client\helper-cert.pem","$app\Veilnest.exe")){
     if(-not (Test-Path -LiteralPath $file)){throw "Missing installed component: $file"}
   }
+  $brand=Join-Path $app 'resources\tray\Veilnest-brand-v2.ico'
+  if(-not (Test-Path -LiteralPath $brand)){throw 'Canonical Windows icon missing'}
+  if((Get-FileHash -LiteralPath $brand).Hash -ne (Get-FileHash -LiteralPath 'assets\icon.ico').Hash){throw 'Installed brand icon differs from build artwork'}
+  $shell=New-Object -ComObject WScript.Shell
+  $links=@()
+  foreach($folder in @([Environment]::GetFolderPath('CommonPrograms'),[Environment]::GetFolderPath('CommonDesktopDirectory'))){
+    if($folder -and (Test-Path -LiteralPath $folder)){$links+=@(Get-ChildItem -LiteralPath $folder -Filter 'Veilnest.lnk' -File -Recurse -ErrorAction SilentlyContinue)}
+  }
+  if(-not $links.Count){throw 'Veilnest shortcut missing'}
+  foreach($link in $links){
+    $shortcut=$shell.CreateShortcut($link.FullName)
+    if($shortcut.TargetPath -ne "$app\Veilnest.exe"){throw 'Incorrect Veilnest shortcut target'}
+    if(($shortcut.IconLocation -split ',')[0] -ne $brand){throw 'Veilnest shortcut does not use canonical artwork'}
+  }
+  Add-Type -AssemblyName System.Drawing
+  $exeIcon=[System.Drawing.Icon]::ExtractAssociatedIcon("$app\Veilnest.exe")
+  if(-not $exeIcon){throw 'Executable icon could not be extracted'}
+  $exeIcon.Dispose()
   if((Get-ScheduledTask -TaskName VeilnestHelper).State -ne 'Running'){throw 'Connection service is not running'}
   if(Get-ScheduledTask -TaskName VeilnestHelper -ErrorAction Stop | Where-Object {$_.Principal.UserId -notmatch 'SYSTEM|S-1-5-18'}){throw 'Wrong service identity'}
   if(Get-Service -Name WireGuardManager -ErrorAction SilentlyContinue){throw 'Unexpected standalone WireGuard manager'}
