@@ -173,3 +173,5 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 .simulation-map .map-marker:not(.chosen) .marker-label{display:none}.simulation-map .map-marker:not(.chosen) .marker-hit{r:7}.simulation-map .map-marker:not(.chosen) .marker-core{r:3.5;stroke-width:.7}.simulation-map .map-marker:not(.chosen) .marker-center{display:none}.simulation-map .map-marker.chosen .marker-halo{fill:#9462ef33;stroke:#aa84ff}
 
 .demo-toolbar #demo-mode-note{display:none}.demo-toolbar #demo-mode{margin-left:auto}.demo-warning{position:sticky;top:0;z-index:1}.demo-panel .demo-warning{font-size:10px}.demo-panel .demo-actions #demo-connect{font-weight:650;font-size:14px}.demo-panel .demo-actions #demo-connect:focus-visible{outline:2px solid #6338b7;outline-offset:3px}
+
+.prototype-map-view .map-legend{display:none}#auth-prototype{margin-top:4px}
