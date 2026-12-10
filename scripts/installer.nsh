@@ -5,7 +5,8 @@
 
 !macro customInstall
   DetailPrint "Installing Veilnest VPN engine..."
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-setup.ps1" -InstallDir "$INSTDIR"' $0
+  nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-setup.ps1" -InstallDir "$INSTDIR"'
+  Pop $0
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "Veilnest could not initialize its VPN service. Installation is incomplete. Please repair the installation." /SD IDOK
     SetErrorLevel 1
@@ -28,7 +29,8 @@
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     DetailPrint "Removing Veilnest VPN service..."
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-setup.ps1" -InstallDir "$INSTDIR" -Uninstall' $0
+    nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-setup.ps1" -InstallDir "$INSTDIR" -Uninstall'
+  Pop $0
     ${If} $0 != 0
       MessageBox MB_ICONSTOP "Veilnest could not safely remove the VPN tunnel. Restart Windows and retry uninstall." /SD IDOK
       SetErrorLevel 1
