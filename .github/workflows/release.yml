@@ -31,9 +31,11 @@ jobs:
         run: |
           test -f package.json || { echo 'Import source first'; exit 1; }
           test -n "$BACKEND_REPO_TOKEN" || { echo 'Set BACKEND_REPO_TOKEN (read-only private backend repository token)'; exit 1; }
-          npm run prepare:renderer
       - run: test -f package-lock.json || npm install --package-lock-only --ignore-scripts
       - run: npm ci
+      - run: npm run prepare:renderer
+        env:
+          VEILNEST_API_URL: ${{ vars.VEILNEST_API_URL }}
       - run: npm run lint && npx eslint . && npm test
       - name: Require real backend integration tests
         env:

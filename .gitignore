@@ -18,3 +18,5 @@ engine-dist/
 /assets/icon.icns
 /assets/icon.png
 /renderer/logo.png
+
+/renderer/flags/

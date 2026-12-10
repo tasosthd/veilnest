@@ -23,7 +23,8 @@
     "electron": "39.2.7",
     "electron-builder": "26.0.12",
     "@playwright/test": "1.57.0",
-    "eslint": "9.39.1"
+    "eslint": "9.39.1",
+    "flag-icons": "7.5.0"
   },
   "build": {
     "appId": "com.veilnest.app",
