@@ -46,7 +46,7 @@ function StopTunnel([string]$engine){
 function RegisterHelper {
   $action=New-ScheduledTaskAction -Execute "$root\veilnest-helper.exe" -Argument "serve `"$root`""
   $trigger=New-ScheduledTaskTrigger -AtStartup
-  $settings=New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  $settings=New-ScheduledTaskSettingsSet -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
   $registered=Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop
   if($registered.Principal.UserId -notmatch '^(SYSTEM|S-1-5-18|NT AUTHORITY\\SYSTEM)$' -or -not @($registered.Triggers | Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger' -and $_.Enabled}).Count){throw 'VPN startup task is not correctly registered'}

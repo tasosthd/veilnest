@@ -97,3 +97,35 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 
 /* Same canonical artwork in the Home navigation and sign-in; keep all functional icons. */
 .nav .brand-nav{display:block;width:25px;height:25px;object-fit:contain;flex-shrink:0}
+
+/* Connection controls: independent of the surrounding app theme. Keep dimensions stable on hover. */
+.connection-panel .connection-controls{padding:12px;gap:10px;background:#e2d5f5}
+.connection-panel #location-link,:root[data-theme="dark"] .connection-panel #location-link{
+  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;padding:10px 12px;gap:10px;margin:0;
+  background:#30253e;border:1px solid #49385e;border-radius:11px;color:#fff;box-shadow:none;
+  transition:background 150ms,border-color 150ms,box-shadow 150ms;
+}
+.connection-panel #location-link:hover:not(:disabled),:root[data-theme="dark"] .connection-panel #location-link:hover:not(:disabled){background:#403052;border-color:#9673ce}
+.connection-panel #location-link:active:not(:disabled){background:#382948}
+.connection-panel #location-link .chosen-details{flex:1;min-width:0;gap:3px;color:#fff}
+.connection-panel #location-link .chosen-details b{color:#fff;font-size:14px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.connection-panel #location-link .chosen-details small{color:#d0c3e2;font-size:11px;line-height:1.3}
+.connection-panel #location-link #location-icon{flex:0 0 42px;align-items:center;justify-content:center;color:#e9ddff}
+.connection-panel #location-link .country-flag{width:42px;height:28px;flex:0 0 42px}
+.connection-panel #location-link #change-location{flex:0 0 auto;min-height:27px;padding:5px 10px;border:1px solid #ad8be7;border-radius:8px;color:#f0e5ff;background:transparent;text-decoration:none;font-size:11px;font-weight:600;line-height:1.2}
+.connection-panel #location-link:hover:not(:disabled) #change-location{background:#63428b;border-color:#c5a5f9}
+.connection-panel #location-link:disabled{opacity:1;cursor:default}
+.connection-panel #location-link:disabled #change-location{display:none}
+.connection-panel[data-phase=connecting] #location-link,.connection-panel[data-phase=disconnecting] #location-link,:root[data-theme="dark"] .connection-panel[data-phase=connecting] #location-link,:root[data-theme="dark"] .connection-panel[data-phase=disconnecting] #location-link{display:none}
+.connection-panel .connection-buttons{gap:9px}
+.connection-panel .connection-buttons .power,:root[data-theme="dark"] .connection-panel .connection-buttons .power{
+ min-height:46px;padding:11px 12px;border:1px solid #6432ba;border-radius:10px;background:linear-gradient(180deg,#7841d3,#6330b8);color:#fff;font-size:14px;font-weight:650;line-height:1.25;box-shadow:0 2px 6px #542a9c24;transition:background 150ms,border-color 150ms,box-shadow 150ms;
+}
+.connection-panel .connection-buttons .power:hover:not(:disabled),:root[data-theme="dark"] .connection-panel .connection-buttons .power:hover:not(:disabled){background:linear-gradient(180deg,#854ee1,#703bc9);border-color:#703bc9;box-shadow:0 3px 8px #542a9c40}
+.connection-panel .connection-buttons .power:active:not(:disabled),:root[data-theme="dark"] .connection-panel .connection-buttons .power:active:not(:disabled){background:#54259e;box-shadow:none}
+.connection-panel .connection-buttons #connect.connected,.connection-panel[data-phase=connecting] .connection-buttons #connect,:root[data-theme="dark"] .connection-panel .connection-buttons #connect.connected,:root[data-theme="dark"] .connection-panel[data-phase=connecting] .connection-buttons #connect{background:transparent;color:#542a9c;border-color:#8050c9;box-shadow:none}
+.connection-panel .connection-buttons #connect.connected:hover:not(:disabled),.connection-panel[data-phase=connecting] .connection-buttons #connect:hover:not(:disabled),:root[data-theme="dark"] .connection-panel .connection-buttons #connect.connected:hover:not(:disabled),:root[data-theme="dark"] .connection-panel[data-phase=connecting] .connection-buttons #connect:hover:not(:disabled){background:#d7c6f0;color:#542a9c;border-color:#8050c9;box-shadow:none}
+.connection-panel #location-link:focus-visible,.connection-panel .connection-buttons .power:focus-visible{outline:2px solid #6338b7;outline-offset:3px}
+.connection-panel .connection-buttons .power:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+@media(max-width:780px){.connection-panel .connection-controls{padding:10px}.connection-panel #location-link,:root[data-theme="dark"] .connection-panel #location-link{padding:9px;gap:8px}.connection-panel #location-link #change-location{padding:5px 7px}}
+@media(prefers-reduced-motion:reduce){.connection-panel #location-link,.connection-panel .connection-buttons .power{transition:none!important}}
