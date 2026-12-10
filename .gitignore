@@ -12,3 +12,9 @@ test-results/
 tray-dist/
 
 engine-dist/
+
+# Generated from main/logo-data.mjs by scripts/prepare-tray.mjs
+/assets/icon.ico
+/assets/icon.icns
+/assets/icon.png
+/renderer/logo.png

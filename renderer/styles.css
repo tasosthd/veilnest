@@ -94,3 +94,6 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 .connection-panel #pause-options p,.connection-panel #pause-countdown{color:#58466b}
 .connection-panel .pause-choices button,.connection-panel #end-pause,:root[data-theme="dark"] .connection-panel .pause-choices button,:root[data-theme="dark"] .connection-panel #end-pause{background:#efe7fc;color:#542a9c;border-color:#b7a0db}
 .connection-panel .pause-choices button:hover:not(:disabled),.connection-panel #end-pause:hover:not(:disabled){background:#d7c6f0}
+
+/* Same canonical artwork in the Home navigation and sign-in; keep all functional icons. */
+.nav .brand-nav{display:block;width:25px;height:25px;object-fit:contain;flex-shrink:0}
