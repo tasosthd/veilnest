@@ -1,0 +1,1 @@
+World map: Natural Earth, 1:110m Admin 0 Countries, public domain. https://www.naturalearthdata.com/about/terms-of-use/ . Dataset transformed to a simplified equirectangular SVG with country boundaries; marker coordinates reflect configured server cities, not measured IP geolocation. No remote map requests are made.
