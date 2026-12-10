@@ -129,3 +129,17 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 .connection-panel .connection-buttons .power:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
 @media(max-width:780px){.connection-panel .connection-controls{padding:10px}.connection-panel #location-link,:root[data-theme="dark"] .connection-panel #location-link{padding:9px;gap:8px}.connection-panel #location-link #change-location{padding:5px 7px}}
 @media(prefers-reduced-motion:reduce){.connection-panel #location-link,.connection-panel .connection-buttons .power{transition:none!important}}
+
+/* Expansion catalog is intentionally distinct from the actual connectable server list. */
+#preview-section{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+.preview-count{font-size:11px;color:var(--muted);white-space:nowrap}
+.preview-caption{font-size:11px;color:var(--muted);margin:0 0 9px}
+#preview-list{gap:2px}
+#preview-list>article.preview-card{display:flex;align-items:center;gap:10px;padding:10px 5px;min-height:54px;border:0;border-radius:8px;background:transparent;color:var(--text);cursor:default}
+.preview-card .card-info{min-width:0;flex:1}
+.preview-card b{font-size:13px;font-weight:550;overflow-wrap:anywhere}
+.preview-card small{font-size:11px;color:var(--muted);margin-top:3px}
+.preview-status{font-size:10px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;color:var(--muted);white-space:nowrap}
+.country-code{font-size:9px;font-weight:650;border:1px solid var(--line);border-radius:3px;background:var(--side);letter-spacing:.3px}
+.planned-dot{fill:#82729a;stroke:#b9a7d3;stroke-width:.7;opacity:.8}
+.map-dot.planned{background:#82729a;border:1px solid #b9a7d3}
