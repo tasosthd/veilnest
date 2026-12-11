@@ -177,3 +177,32 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 .prototype-map-view .map-legend{display:none}#auth-prototype{margin-top:4px}
 
 #update-modal{width:min(420px,calc(100vw - 48px));padding:0;border:1px solid var(--line);border-radius:20px;background:var(--side);color:var(--text);box-shadow:0 24px 80px #0006}#update-modal::backdrop{background:#100b1bb0;backdrop-filter:blur(4px)}.update-modal-inner{padding:26px;display:grid;gap:14px}.update-modal-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:#a17bea30;color:#9869ee;font-size:30px}.update-modal-inner h2,.update-modal-inner p{margin:0}.update-modal-inner p{line-height:1.55;font-size:13px}.update-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.update-modal-actions button{min-height:42px;border-radius:10px}.update-modal-actions .primary{background:#673ab7;color:white}.update-modal-actions .primary:hover{background:#7849ce}#update-modal-error{color:#d34e72}#update-modal-error:empty{display:none}
+
+/* Hover-only floating navigation rail: never resize the dashboard. */
+.shell{position:relative;grid-template-columns:58px minmax(0,1fr)}
+.shell>main{grid-column:2;min-width:0}
+.shell>.sidebar,:root[data-theme="dark"] .shell>.sidebar{position:absolute;z-index:20;inset:8px auto 8px 8px;margin:0;width:50px;padding:8px 5px;overflow:hidden;transition:width 180ms ease,box-shadow 180ms ease;align-items:stretch}
+.shell>.sidebar:hover,.shell>.sidebar:has(:focus-visible){width:min(210px,calc(100vw - 16px));box-shadow:8px 0 22px #00000018}
+.shell>.sidebar .nav{width:100%;min-width:0}
+.shell>.sidebar .nav button{width:100%;justify-content:flex-start;padding:9px;gap:12px;overflow:hidden;white-space:nowrap;flex-shrink:0}
+.shell>.sidebar .nav .brand-nav{width:25px;height:25px;margin-left:-2px;margin-right:-2px}
+.shell>.sidebar .nav-name{display:block;opacity:0;white-space:nowrap;flex:0 0 auto;transition:opacity 110ms ease}
+.shell>.sidebar:hover .nav-name,.shell>.sidebar:has(:focus-visible) .nav-name{opacity:1}
+.shell>.sidebar .nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.shell>.sidebar,.shell>.sidebar .nav-name{transition:none!important}}
+/* Settings category buttons open dedicated panels, retaining the actual controls. */
+#settings{max-width:760px;padding:4px 0 20px}
+.settings-header{position:relative;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0 0 14px;padding:0 44px}
+.settings-header h1{font-size:18px;font-weight:650;margin:0;text-align:center;line-height:1.35;color:var(--text)}
+.settings-back{position:absolute;left:0;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--text);cursor:pointer}
+.settings-back svg,.settings-chevron{width:18px;height:18px;flex-shrink:0}
+.settings-menu{display:grid;gap:4px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;min-height:66px;width:100%;padding:13px 15px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);cursor:pointer;transition:background 150ms,border-color 150ms}
+.settings-row>span{min-width:0;display:grid;gap:5px}
+.settings-row b{font-size:14px;font-weight:650;line-height:1.3}
+.settings-row small{font-size:12px;color:var(--muted);line-height:1.4;white-space:normal}
+.settings-chevron{color:var(--muted)}
+.settings-row:hover,.settings-back:hover{background:var(--side);border-color:var(--line)}
+.settings-row:focus-visible,.settings-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.settings-detail .setting-card{margin-bottom:12px}
+@media(max-width:520px){.settings-detail .billing-grid{grid-template-columns:1fr}.settings-detail .setting{flex-wrap:wrap}}
