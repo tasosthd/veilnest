@@ -292,3 +292,14 @@ main.dashboard .location-tabs{order:2;margin:8px 0 0}
 :root[data-theme] .demo-panel .demo-warning{background:#a52d4a19;border-color:#a52d4a77;color:var(--error)}
 @media(max-height:700px){:root[data-theme] .connection-panel{padding-top:23px}.foundation-summary{margin-top:19px}.connection-panel .connection-head{gap:12px}:root[data-theme] .connection-panel .connection-controls{margin-top:19px}}
 @media(prefers-reduced-motion:reduce){:root[data-theme] .connection-panel .power-wrap{animation:none}}
+
+/* Match the native titlebar and maintain a balanced disconnected layout. */
+:root[data-theme="dark"] .titlebar{background:#211f25}
+:root[data-theme] .connection-panel[data-phase=disconnected]{justify-content:center}
+:root[data-theme] .connection-panel .power-wrap{width:clamp(94px,17vh,136px);height:clamp(94px,17vh,136px)}
+:root[data-theme] .connection-panel[data-phase=disconnected] .power-wrap,:root[data-theme] .connection-panel[data-phase=paused] .power-wrap{background:var(--foundation-selected);color:var(--foundation-purple);border:3px solid var(--foundation-purple)}
+:root[data-theme] .connection-panel[data-phase=disconnected] h2::first-line,:root[data-theme] .connection-panel[data-phase=paused] h2::first-line,:root[data-theme] .connection-panel[data-phase=error] h2::first-line{color:var(--foundation-text)}
+:root[data-theme] .connection-panel .connection-head h2{font-size:clamp(24px,3.1vw,34px)}
+.foundation-summary{padding:14px 15px}
+:root[data-theme] .connection-panel .connection-buttons .power{min-height:54px}
+@media(max-height:650px){:root[data-theme] .connection-panel[data-phase=connected] .power-wrap{width:76px;height:76px}:root[data-theme] .connection-panel[data-phase=connected]{padding-top:17px}:root[data-theme] .connection-panel[data-phase=connected] .foundation-summary{margin-top:12px;padding:8px 12px}:root[data-theme] .connection-panel[data-phase=connected] .connection-controls{margin-top:12px}}
