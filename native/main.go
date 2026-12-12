@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -258,15 +259,17 @@ func run() error {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		// Read the whole request before answering: Windows resets a connection closed
+		// with unread data, which can lose the reply.
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 8192))
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		reply := func(code int, v any) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(v) }
 		if r.Method != "POST" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+string(token))) != 1 {
 			reply(401, map[string]string{"error": "Unauthorized"})
 			return
 		}
-		fmt.Fprintln(os.Stderr, "DIAG request", r.URL.Path)
 		mu.Lock()
 		defer mu.Unlock()
-		defer fmt.Fprintln(os.Stderr, "DIAG done", r.URL.Path)
 		last = time.Now()
 		switch r.URL.Path {
 		case "/status":
@@ -348,9 +351,7 @@ func run() error {
 		}
 	}()
 	s := &http.Server{Addr: "127.0.0.1:47683", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
-	e = s.ListenAndServeTLS(filepath.Join(root, "cert.pem"), filepath.Join(root, "key.pem"))
-	fmt.Fprintln(os.Stderr, "DIAG server stopped", e)
-	return e
+	return s.ListenAndServeTLS(filepath.Join(root, "cert.pem"), filepath.Join(root, "key.pem"))
 }
 func main() {
 	if len(os.Args) != 3 {
