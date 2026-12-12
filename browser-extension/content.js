@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const STYLE_ID='veilnest-shield-cosmetics';
- const YOUTUBE_HOST=/^(?:www\\.)?youtube\\.com$/i.test(location.hostname);
+ const YOUTUBE_HOST=/^(?:www\.)?youtube\.com$/i.test(location.hostname);
  const YOUTUBE_CSS=[
   'ytd-ad-slot-renderer','ytd-display-ad-renderer','ytd-promoted-sparkles-web-renderer',
   'ytd-in-feed-ad-layout-renderer','ytd-action-companion-ad-renderer',
@@ -26,7 +26,7 @@
   if(!style.isConnected){(document.head||document.documentElement)?.appendChild(style)}
   const selectors=selectorsForPage();
   if(YOUTUBE_HOST)selectors.push(...YOUTUBE_CSS);
-  style.textContent=selectors.map(selector=>selector+'{display:none!important;visibility:hidden!important}').join('\\n');
+  style.textContent=selectors.map(selector=>selector+'{display:none!important;visibility:hidden!important}').join('\n');
  }
  function skipVisibleYoutubeAd(){
   if(!enabled||!YOUTUBE_HOST)return;

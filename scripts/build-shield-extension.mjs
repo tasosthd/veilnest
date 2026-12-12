@@ -26,11 +26,11 @@ async function download(source){
  return text;
 }
 function isSafeSelector(selector){
- return selector.length>0&&selector.length<=450&&!/[{}<>\\r\\n]/.test(selector)&&
-  !/:has-text\\(|:contains\\(|:matches-css\\(|:xpath\\(|:remove\\b|:upward\\(|:style\\(|:matches-path\\(|:matches-prop\\(|:watch-attr\\(/i.test(selector);
+ return selector.length>0&&selector.length<=450&&!/[{}<>\r\n]/.test(selector)&&
+  !/:has-text\(|:contains\(|:matches-css\(|:xpath\(|:remove\b|:upward\(|:style\(|:matches-path\(|:matches-prop\(|:watch-attr\(/i.test(selector);
 }
 function parseCosmetics(text,output){
- for(const raw of text.split(/\\r?\\n/)){
+ for(const raw of text.split(/\r?\n/)){
   const line=raw.trim();
   if(!line||line.startsWith('!')||line.startsWith('['))continue;
   const exceptionAt=line.indexOf('#@#');
@@ -44,7 +44,7 @@ function parseCosmetics(text,output){
   if(!domainPart){if(!exception)output.generic.add(selector);continue}
   for(const entry of domainPart.split(',')){
    const domain=entry.trim().toLowerCase();
-   if(!domain||domain.startsWith('~')||!/^(?:[a-z0-9-]+\\.)*[a-z0-9-]+$/.test(domain))continue;
+   if(!domain||domain.startsWith('~')||!/^(?:[a-z0-9-]+\.)*[a-z0-9-]+$/.test(domain))continue;
    const target=exception?output.exceptions:output.domains;
    if(!target.has(domain))target.set(domain,new Set());
    target.get(domain).add(selector);
@@ -55,7 +55,7 @@ const downloaded=[];
 for(const source of sources)downloaded.push({source,text:await download(source)});
 const cosmetics={generic:new Set(),domains:new Map(),exceptions:new Map()};
 for(const item of downloaded)parseCosmetics(item.text,cosmetics);
-const networkLines=downloaded.flatMap(({text})=>text.split(/\\r?\\n/).map(x=>x.trim()).filter(line=>
+const networkLines=downloaded.flatMap(({text})=>text.split(/\r?\n/).map(x=>x.trim()).filter(line=>
  line&&!line.startsWith('!')&&!line.startsWith('[')&&
  !line.includes('##')&&!line.includes('#@#')&&!line.includes('#?#')&&!line.includes('#$#')&&!line.includes('#%#')
 ));
@@ -99,10 +99,10 @@ const manifest={
 };
 const metadata={version,generatedAt:new Date().toISOString(),sources:downloaded.map(({source,text})=>({id:source.id,url:source.url,sha256:createHash('sha256').update(text).digest('hex'),bytes:Buffer.byteLength(text)})),networkRules:rules.length,cosmeticGeneric:cosmeticData.generic.length,cosmeticDomains:Object.keys(domainObject).length,cosmeticExceptions:Object.keys(exceptionObject).length,converterErrors:converted.errors.length,converterLimitations:converted.limitations.length};
 await Promise.all([
- writeFile(join(out,'manifest.json'),JSON.stringify(manifest,null,2)+'\\n'),
- writeFile(join(out,'rules.json'),JSON.stringify(rules)+'\\n'),
- writeFile(join(out,'cosmetic.json'),JSON.stringify(cosmeticData)+'\\n'),
- writeFile(join(out,'filter-metadata.json'),JSON.stringify(metadata,null,2)+'\\n'),
+ writeFile(join(out,'manifest.json'),JSON.stringify(manifest,null,2)+'\n'),
+ writeFile(join(out,'rules.json'),JSON.stringify(rules)+'\n'),
+ writeFile(join(out,'cosmetic.json'),JSON.stringify(cosmeticData)+'\n'),
+ writeFile(join(out,'filter-metadata.json'),JSON.stringify(metadata,null,2)+'\n'),
  writeFile(join(out,'background.js'),await readFile(join(root,'browser-extension','background.js'))),
  writeFile(join(out,'content.js'),await readFile(join(root,'browser-extension','content.js'))),
  writeFile(join(out,'popup.html'),await readFile(join(root,'browser-extension','popup.html'))),

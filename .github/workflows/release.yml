@@ -33,6 +33,33 @@ jobs:
           test -n "$BACKEND_REPO_TOKEN" || { echo 'Set BACKEND_REPO_TOKEN (read-only private backend repository token)'; exit 1; }
       - run: test -f package-lock.json || npm install --package-lock-only --ignore-scripts
       - run: npm ci
+      - id: version
+        run: |
+          set -euo pipefail
+          git fetch --tags
+          releases=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          latest=$( { git tag --list 'v*'; printf '%s\n' "$releases"; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$latest" ]; then
+            version=0.1.0
+          else
+            version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(a+"."+b+"."+(c+1))' "$latest")
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build Veilnest Shield browser extension
+        run: npm run build:shield-extension -- --version=${{ steps.version.outputs.version }}
+      - run: npm run test:shield-extension
+      - name: Package standalone browser extension
+        run: mkdir -p dist && (cd browser-extension/dist && zip -qr ../../dist/Veilnest-Shield-Chromium.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shield-extension
+          path: browser-extension/dist
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shield-extension-zip
+          path: dist/Veilnest-Shield-Chromium.zip
+          if-no-files-found: error
       - run: npm run prepare:renderer
         env:
           VEILNEST_API_URL: ${{ vars.VEILNEST_API_URL }}
@@ -60,18 +87,6 @@ jobs:
           npm run build:native
           npx electron-builder --linux dir --publish never
           VEILNEST_PACKAGED_EXECUTABLE="$PWD/dist/linux-unpacked/veilnest" xvfb-run -a npm run test:e2e
-      - id: version
-        run: |
-          set -euo pipefail
-          git fetch --tags
-          releases=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
-          latest=$( { git tag --list 'v*'; printf '%s\n' "$releases"; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
-          if [ -z "$latest" ]; then
-            version=0.1.0
-          else
-            version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(a+"."+b+"."+(c+1))' "$latest")
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-lock
@@ -99,6 +114,10 @@ jobs:
         with:
           name: dependency-lock
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: shield-extension
+          path: browser-extension/dist
       - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
       - run: npm run prepare:renderer && npm run build:native
       - name: Verify real macOS Local Shield
@@ -169,6 +188,10 @@ jobs:
         with:
           pattern: installers-*
           path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: shield-extension-zip
+          path: installers/shield-extension
       - name: Verify and publish complete release
         shell: bash
         run: |
@@ -176,7 +199,7 @@ jobs:
           tag="v$VERSION"
           mac=installers/installers-macos-latest
           win=installers/installers-windows-latest
-          for file in "$mac/latest-mac.yml" "$mac/Veilnest-$VERSION-mac-universal.dmg" "$mac/Veilnest-$VERSION-mac-universal.zip" "$win/latest.yml" "$win/Veilnest-$VERSION-win-x64.exe" "$win/Veilnest-$VERSION-win-arm64.exe"; do
+          for file in "$mac/latest-mac.yml" "$mac/Veilnest-$VERSION-mac-universal.dmg" "$mac/Veilnest-$VERSION-mac-universal.zip" "$win/latest.yml" "$win/Veilnest-$VERSION-win-x64.exe" "$win/Veilnest-$VERSION-win-arm64.exe" "installers/shield-extension/Veilnest-Shield-Chromium.zip"; do
             test -s "$file" || { echo "Missing required asset: $file"; exit 1; }
           done
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -185,7 +208,7 @@ jobs:
           fi
           gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Veilnest $VERSION (engineering preview)" --generate-notes
           shopt -s nullglob
-          files=("$mac"/Veilnest-* "$mac"/latest-mac.yml "$win"/Veilnest-* "$win"/latest.yml)
+          files=("$mac"/Veilnest-* "$mac"/latest-mac.yml "$win"/Veilnest-* "$win"/latest.yml "installers/shield-extension/Veilnest-Shield-Chromium.zip")
           gh release upload "$tag" "${files[@]}"
           assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
           for file in "${files[@]}"; do
