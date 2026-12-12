@@ -1,5 +1,5 @@
 """End-to-end Shield check on a disposable CI runner: real helper, real OS resolver."""
-import json, os, shutil, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import http.client, json, os, shutil, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 assert os.environ.get("GITHUB_ACTIONS") == "true", "CI runner only: this changes system DNS"
 binary, database = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
@@ -56,6 +56,10 @@ def call(action, body=None):
             return result
     except urllib.error.HTTPError as error:
         raise SystemExit(f"{action} failed: {error.read().decode()}")
+    except (ConnectionResetError, http.client.RemoteDisconnected):
+        time.sleep(2)
+        print(f"DIAG {action}: connection closed after {time.time() - started:.1f}s, helper exit code {helper.poll()}", flush=True)
+        raise
 
 
 def start():
