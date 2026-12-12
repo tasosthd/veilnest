@@ -278,7 +278,21 @@ func run() error {
 				}
 			}
 			reply(200, result)
-		case "/disconnect":
+		case "/local-shield-status":
+            state, err := getLocalShield()
+            if err != nil { reply(500, map[string]string{"error": err.Error()}); return }
+            reply(200, state)
+        case "/local-shield-set":
+            var req struct { Enabled *bool `json:"enabled"` }
+            d := json.NewDecoder(io.LimitReader(r.Body, 128))
+            d.DisallowUnknownFields()
+            if d.Decode(&req) != nil || req.Enabled == nil || d.Decode(new(any)) != io.EOF {
+                reply(400, map[string]string{"error": "Invalid Local Shield request"}); return
+            }
+            state, err := setLocalShield(*req.Enabled)
+            if err != nil { reply(500, map[string]string{"error": err.Error()}); return }
+            reply(200, state)
+        case "/disconnect":
 			if e := stop(); e != nil {
 				reply(500, map[string]string{"error": e.Error()})
 				return
@@ -333,6 +347,8 @@ func main() {
 		e = run()
 	case "recover":
 		e = stop()
+    case "local-shield-off":
+        _, e = setLocalShield(false)
 	default:
 		e = errors.New("unknown command")
 	}
