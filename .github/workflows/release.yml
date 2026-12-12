@@ -12,7 +12,7 @@ concurrency:
 jobs:
   release:
     if: ${{ vars.VEILNEST_API_URL != '' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[bootstrap]')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
@@ -48,6 +48,10 @@ jobs:
       - name: Build Veilnest Shield browser extension
         run: npm run build:shield-extension -- --version=${{ steps.version.outputs.version }}
       - run: npm run test:shield-extension
+      - name: Install Chromium for Shield browser smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Verify real Chromium extension loading and request blocking
+        run: xvfb-run -a npm run test:shield-extension:browser
       - name: Package standalone browser extension
         run: mkdir -p dist && (cd browser-extension/dist && zip -qr ../../dist/Veilnest-Shield-Chromium.zip .)
       - uses: actions/upload-artifact@v4
