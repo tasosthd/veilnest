@@ -10,12 +10,13 @@
  ];
  let enabled=true,cosmetic={generic:[],domains:{},exceptions:{}},scheduled=false;
  const host=location.hostname.toLowerCase();
- const matchesDomain=domain=>host===domain||host.endsWith('.'+domain);
+ const domainCandidates=[];
+ for(let domain=host;domain.includes('.');domain=domain.slice(domain.indexOf('.')+1))domainCandidates.push(domain);
  function selectorsForPage(){
   const selected=[...cosmetic.generic];
   const excluded=new Set();
-  for(const [domain,items] of Object.entries(cosmetic.exceptions||{}))if(matchesDomain(domain))for(const item of items)excluded.add(item);
-  for(const [domain,items] of Object.entries(cosmetic.domains||{}))if(matchesDomain(domain))selected.push(...items);
+  for(const domain of domainCandidates)for(const item of cosmetic.exceptions?.[domain]||[])excluded.add(item);
+  for(const domain of domainCandidates)selected.push(...(cosmetic.domains?.[domain]||[]));
   return [...new Set(selected.filter(item=>!excluded.has(item)))];
  }
  function installStyle(){

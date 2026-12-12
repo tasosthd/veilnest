@@ -3,6 +3,7 @@ import {RE2} from '@adguard/re2-wasm';
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
+import https from 'node:https';
 
 const root=process.cwd();
 const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
@@ -18,6 +19,8 @@ const MAX_STATIC_RULES=300000;
 const RULES_PER_RULESET=25000;
 const MAX_ENABLED_RULESETS=50;
 const MAX_REGEX_RULES=1000;
+const MAX_GENERIC_SELECTORS=1800;
+const MAX_DOMAIN_SELECTORS=120;
 
 globalThis.chrome={
  runtime:{lastError:null},
@@ -36,10 +39,30 @@ globalThis.chrome={
  }
 };
 
+function requestText(url,redirects=0){
+ return new Promise((resolve,reject)=>{
+  const request=https.get(url,{agent:false,headers:{'user-agent':'Veilnest-Shield-Builder/1.0','accept-encoding':'identity','cache-control':'no-cache'}},response=>{
+   const status=response.statusCode||0;
+   if([301,302,303,307,308].includes(status)&&response.headers.location){
+    response.resume();
+    if(redirects>=5){reject(Error('Too many redirects while downloading filter list'));return}
+    const next=new URL(response.headers.location,url);
+    if(next.protocol!=='https:'){reject(Error('Refusing non-HTTPS filter-list redirect'));return}
+    requestText(next.toString(),redirects+1).then(resolve,reject);
+    return;
+   }
+   if(status!==200){response.resume();reject(Error('Filter list download failed: HTTP '+status));return}
+   const chunks=[];
+   response.on('data',chunk=>chunks.push(Buffer.from(chunk)));
+   response.on('end',()=>resolve(Buffer.concat(chunks).toString('utf8')));
+   response.on('error',reject);
+  });
+  request.setTimeout(45000,()=>request.destroy(Error('Filter list download timed out')));
+  request.on('error',reject);
+ });
+}
 async function download(source){
- const response=await fetch(source.url,{headers:{'user-agent':'Veilnest-Shield-Builder/1.0','cache-control':'no-cache'},signal:AbortSignal.timeout(45000)});
- if(!response.ok)throw Error('Filter list download failed: '+source.id+' HTTP '+response.status);
- const text=await response.text();
+ const text=await requestText(source.url);
  if(text.length<100000||!text.includes('[Adblock Plus'))throw Error('Filter list is unexpectedly small or malformed: '+source.id);
  return text;
 }
@@ -70,7 +93,7 @@ function parseCosmetics(text,output){
   // rule rather than accidentally hiding elements on an excluded domain.
   if(domains.some(domain=>domain.startsWith('~')))continue;
   for(const domain of domains){
-   if(!domain||!/^(?:[a-z0-9-]+\.)*[a-z0-9-]+$/.test(domain))continue;
+   if(!domain||!/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/.test(domain))continue;
    const target=exception?output.exceptions:output.domains;
    if(!target.has(domain))target.set(domain,new Set());
    target.get(domain).add(selector);
@@ -134,11 +157,20 @@ for(let offset=0;offset<accepted.length;offset+=RULES_PER_RULESET){
  rulesets.push({id,path,ruleCount:rules.length,rules});
 }
 if(rulesets.length>MAX_ENABLED_RULESETS)throw Error('Too many static rulesets were generated for Chromium.');
+const genericAll=[...cosmetics.generic];
+const genericIncluded=genericAll.slice(0,MAX_GENERIC_SELECTORS);
 const domainObject={};
-for(const [domain,selectors] of cosmetics.domains)domainObject[domain]=[...selectors];
+let cosmeticDomainSelectorsTotal=0,cosmeticDomainSelectorsIncluded=0;
+for(const [domain,selectors] of cosmetics.domains){
+ const all=[...selectors];
+ cosmeticDomainSelectorsTotal+=all.length;
+ const included=all.slice(0,MAX_DOMAIN_SELECTORS);
+ cosmeticDomainSelectorsIncluded+=included.length;
+ if(included.length)domainObject[domain]=included;
+}
 const exceptionObject={};
 for(const [domain,selectors] of cosmetics.exceptions)exceptionObject[domain]=[...selectors];
-const cosmeticData={generic:[...cosmetics.generic],domains:domainObject,exceptions:exceptionObject};
+const cosmeticData={generic:genericIncluded,domains:domainObject,exceptions:exceptionObject};
 const out=join(root,'browser-extension','dist');
 await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
@@ -171,7 +203,12 @@ const metadata={
  actionCounts,
  rulesets:rulesets.map(({id,path,ruleCount})=>({id,path,ruleCount})),
  cosmeticGeneric:cosmeticData.generic.length,
+ cosmeticGenericTotal:genericAll.length,
+ cosmeticGenericOmitted:Math.max(0,genericAll.length-genericIncluded.length),
  cosmeticDomains:Object.keys(domainObject).length,
+ cosmeticDomainSelectorsTotal,
+ cosmeticDomainSelectorsIncluded,
+ cosmeticDomainSelectorsOmitted:Math.max(0,cosmeticDomainSelectorsTotal-cosmeticDomainSelectorsIncluded),
  cosmeticExceptions:Object.keys(exceptionObject).length,
  converterErrors:converted.errors.length,
  converterErrorSamples:converted.errors.slice(0,20),
@@ -197,7 +234,12 @@ console.log(JSON.stringify({
  regexRules:regexRules.length,
  actionCounts,
  cosmeticGeneric:cosmeticData.generic.length,
+ cosmeticGenericTotal:genericAll.length,
+ cosmeticGenericOmitted:Math.max(0,genericAll.length-genericIncluded.length),
  cosmeticDomains:Object.keys(domainObject).length,
+ cosmeticDomainSelectorsTotal,
+ cosmeticDomainSelectorsIncluded,
+ cosmeticDomainSelectorsOmitted:Math.max(0,cosmeticDomainSelectorsTotal-cosmeticDomainSelectorsIncluded),
  converterErrors:converted.errors.length,
  converterLimitations:converted.limitations.length
 }));

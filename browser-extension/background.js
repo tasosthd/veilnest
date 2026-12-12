@@ -45,6 +45,7 @@ function reconcileProtection(){
    const now=await chrome.declarativeNetRequest.getEnabledRulesets();
    const extras=now.filter(id=>resources.some(item=>item.id===id)&&id!==core.id);
    if(extras.length)try{await chrome.declarativeNetRequest.updateEnabledRulesets({disableRulesetIds:extras})}catch{}
+   if(!now.includes(core.id))try{await chrome.declarativeNetRequest.updateEnabledRulesets({enableRulesetIds:[core.id]})}catch{}
   }
   const actual=await chrome.declarativeNetRequest.getEnabledRulesets();
   const active=metadata.rulesets.filter(item=>actual.includes(item.id));
