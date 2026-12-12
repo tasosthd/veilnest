@@ -62,23 +62,16 @@ jobs:
           VEILNEST_PACKAGED_EXECUTABLE="$PWD/dist/linux-unpacked/veilnest" xvfb-run -a npm run test:e2e
       - id: version
         run: |
+          set -euo pipefail
           git fetch --tags
-          existing=$(git tag --points-at "$GITHUB_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
-          if [ -n "$existing" ]; then version=${existing#v}; else
-            latest=$( { git tag --list 'v*'; gh release list --limit 100 --json tagName --jq '.[].tagName'; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+
-            if [ -z "$latest" ]; then version=0.1.0; else version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(`${a}.${b}.${c+1}`)' "$latest"); fi
+          releases=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          latest=$( { git tag --list 'v*'; printf '%s\n' "$releases"; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$latest" ]; then
+            version=0.1.0
+          else
+            version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(a+"."+b+"."+(c+1))' "$latest")
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            draft=$(gh release view "v$version" --json isDraft --jq .isDraft)
-            target=$(gh release view "v$version" --json targetCommitish --jq .targetCommitish)
-            if [ "$draft" != true ] || [ "$target" != "$GITHUB_SHA" ]; then
-              echo 'Refusing to overwrite an existing release or a draft for a different commit'
-              exit 1
-            fi
-          else
-            gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Veilnest $version (engineering preview)" --generate-notes
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-lock
@@ -152,97 +145,18 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: .\scripts\test-windows-installer.ps1
-      - name: Build and publish
-        run: npx electron-builder --publish always
- | sort -V | tail -1 || true)
-            if [ -z "$latest" ]; then version=0.1.0; else version=$(node -e 'let [a,b,c]=process.argv[1].slice(1).split(".").map(Number);console.log(`${a}.${b}.${c+1}`)' "$latest"); fi
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            draft=$(gh release view "v$version" --json isDraft --jq .isDraft)
-            target=$(gh release view "v$version" --json targetCommitish --jq .targetCommitish)
-            if [ "$draft" != true ] || [ "$target" != "$GITHUB_SHA" ]; then
-              echo 'Refusing to overwrite an existing release or a draft for a different commit'
-              exit 1
-            fi
-          else
-            gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Veilnest $version (engineering preview)" --generate-notes
-          fi
+      - name: Build distributable installers
+        run: npx electron-builder --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: dependency-lock
-          path: package-lock.json
-  build:
-    needs: release
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VEILNEST_API_URL: ${{ vars.VEILNEST_API_URL }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23.x'
-          cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: dependency-lock
-      - run: npm ci
-      - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
-      - run: npm run prepare:renderer && npm run build:native
-      - name: Verify real macOS Local Shield
-        if: runner.os == 'macOS'
-        run: bash scripts/test-mac-local-shield.sh
-      - name: Parse PowerShell installer scripts
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          Get-ChildItem scripts -Filter '*.ps1' | ForEach-Object {
-            $tokens=$null; $errors=$null
-            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors) | Out-Null
-            if($errors.Count){$errors | Format-List; throw "PowerShell parse failed: $($_.Name)"}
-          }
-      - name: Package verified WireGuard binaries
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: .\scripts\package-engine.ps1
-      - name: Optional signing environment
-        shell: bash
-        env:
-          MAC_CERT: ${{ secrets.CSC_LINK }}
-          MAC_PASS: ${{ secrets.CSC_KEY_PASSWORD }}
-          MAC_ID: ${{ secrets.APPLE_ID }}
-          MAC_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          MAC_TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          WIN_CERT: ${{ secrets.WIN_CSC_LINK }}
-          WIN_PASS: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-        run: |
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            if [[ -n "$MAC_CERT" ]]; then echo "CSC_LINK=$MAC_CERT" >> "$GITHUB_ENV"; else echo CSC_IDENTITY_AUTO_DISCOVERY=false >> "$GITHUB_ENV"; fi
-            [[ -z "$MAC_PASS" ]] || echo "CSC_KEY_PASSWORD=$MAC_PASS" >> "$GITHUB_ENV"
-            if [[ -n "$MAC_CERT" && -n "$MAC_ID" && -n "$MAC_APP_PASSWORD" && -n "$MAC_TEAM" ]]; then
-              echo "APPLE_ID=$MAC_ID" >> "$GITHUB_ENV"; echo "APPLE_APP_SPECIFIC_PASSWORD=$MAC_APP_PASSWORD" >> "$GITHUB_ENV"; echo "APPLE_TEAM_ID=$MAC_TEAM" >> "$GITHUB_ENV"
-            fi
-          else
-            [[ -z "$WIN_CERT" ]] || echo "WIN_CSC_LINK=$WIN_CERT" >> "$GITHUB_ENV"
-            [[ -z "$WIN_PASS" ]] || echo "WIN_CSC_KEY_PASSWORD=$WIN_PASS" >> "$GITHUB_ENV"
-          fi
-      - name: Build Windows installer for clean-install check
-        if: runner.os == 'Windows'
-        run: npx electron-builder --win nsis --x64 --publish never
-      - name: Verify install and uninstall
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: .\scripts\test-windows-installer.ps1
-      - name: Build and publish
-        run: npx electron-builder --publish always
+          name: installers-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/Veilnest-*.dmg
+            dist/Veilnest-*.zip
+            dist/Veilnest-*.exe
+            dist/Veilnest-*.blockmap
+            dist/latest*.yml
   publish:
     needs: [release, build]
     runs-on: ubuntu-latest
@@ -251,12 +165,30 @@ jobs:
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.release.outputs.version }}
     steps:
-      - name: Publish only after both installers and update manifests exist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: installers
+      - name: Verify and publish complete release
+        shell: bash
         run: |
           set -euo pipefail
           tag="v$VERSION"
+          mac=installers/installers-macos-latest
+          win=installers/installers-windows-latest
+          for file in "$mac/latest-mac.yml" "$mac/Veilnest-$VERSION-mac-universal.dmg" "$mac/Veilnest-$VERSION-mac-universal.zip" "$win/latest.yml" "$win/Veilnest-$VERSION-win-x64.exe" "$win/Veilnest-$VERSION-win-arm64.exe"; do
+            test -s "$file" || { echo "Missing required asset: $file"; exit 1; }
+          done
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists: $tag"
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Veilnest $VERSION (engineering preview)" --generate-notes
+          shopt -s nullglob
+          files=("$mac"/Veilnest-* "$mac"/latest-mac.yml "$win"/Veilnest-* "$win"/latest.yml)
+          gh release upload "$tag" "${files[@]}"
           assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          for file in "latest.yml" "latest-mac.yml" "Veilnest-$VERSION-mac-universal.dmg" "Veilnest-$VERSION-mac-universal.zip" "Veilnest-$VERSION-win-x64.exe" "Veilnest-$VERSION-win-arm64.exe"; do
-            grep -Fxq "$file" <<< "$assets" || { echo "Missing required asset: $file"; exit 1; }
+          for file in "${files[@]}"; do
+            grep -Fxq "$(basename "$file")" <<< "$assets" || { echo "Upload not verified: $file"; exit 1; }
           done
           gh release edit "$tag" --draft=false --latest
