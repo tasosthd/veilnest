@@ -56,11 +56,13 @@ try {
   console.log('Checking Local Shield status');
   const before=await helper.localShieldStatus();
   if(!before.supported || before.enabled) throw Error('Expected Local Shield disabled on clean CI runner');
+  const {lookup}=await import('node:dns/promises');
+  const baseline=await lookup('ad.doubleclick.net',{family:4});
+  if(baseline.address==='0.0.0.0'||baseline.address.startsWith('127.'))throw Error('Test domain was already blocked before Shield enabled');
   try {
     console.log('Enabling Local Shield');
     const on=await helper.localShieldSet(true);
     if(!on.enabled || on.domains<1) throw Error('Local Shield did not enable');
-    const {lookup}=await import('node:dns/promises');
     console.log('Verifying blocked hostname via system resolver');
     // Windows may report no usable address for an unspecified-address mapping.
     const {readFile}=await import('node:fs/promises');

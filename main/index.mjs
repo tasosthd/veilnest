@@ -62,7 +62,9 @@ async function setupMacShield(){
   try{await promisify(execFile)('/usr/bin/osascript',['-e',appleScript,installer,upgrade,helper,user],{timeout:180000,maxBuffer:16384});}
   catch(e){if(String(e.stderr||'').includes('-128'))throw Error('Administrator approval cancelled.');throw Error('Mac Shield setup could not finish. Verify Veilnest is in Applications and try again.');}
   const service=createHelper(false);
-  for(let i=0;i<15;i++){try{const status=await service.localShieldStatus();return status.enabled?status:await service.localShieldSet(true);}catch(e){if(i===14)throw e;await new Promise(r=>setTimeout(r,500));}}
+  let status;
+  for(let i=0;i<15;i++){try{status=await service.localShieldStatus();break;}catch(e){if(i===14)throw e;await new Promise(r=>setTimeout(r,500));}}
+  return status.enabled?status:await service.localShieldSet(true);
  }finally{shieldSetupRunning=false;}
 }
 function register(){const handle=(name,fn)=>ipcMain.handle(name,async(e,args)=>{if(e.sender!==win?.webContents||e.senderFrame!==win.webContents.mainFrame||!e.senderFrame.url.startsWith('veilnest://app/'))throw Error('Forbidden sender');try{return {ok:true,value:await fn(args)}}catch(err){remember('Action failed: '+name);return {ok:false,error:String(err.message).slice(0,240)}}});

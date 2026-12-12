@@ -65,7 +65,7 @@
       "provider": "github",
       "owner": "tasosthd",
       "repo": "veilnest",
-      "releaseType": "release"
+      "releaseType": "draft"
     },
     "mac": {
       "target": [

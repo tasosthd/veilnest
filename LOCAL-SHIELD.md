@@ -4,19 +4,9 @@ Shield opens directly from the sidebar, even without an account or VPN connectio
 
 The existing authenticated, certificate-verified local helper applies a reversible, exact managed section; foreign hosts entries are preserved. Windows uninstall includes cleanup. On macOS, disable Shield before deleting the application or removing the helper.
 
-## macOS development setup (trusted build only)
+## macOS setup from the app
 
-A macOS DMG does not automatically install the privileged helper. On Apple Silicon, from an installed trusted build in /Applications:
-
-```bash
-cd /Applications/Veilnest.app/Contents/Resources
-# New Shield-only installation; no WireGuard CLI or VPN node required:
-sudo /bin/bash install-helper.sh "$PWD/native/arm64/veilnest-helper" "$(id -un)"
-# OR upgrade an existing helper, with the VPN disconnected:
-sudo /bin/bash upgrade-helper.sh "$PWD/native/arm64/veilnest-helper"
-```
-
-Intel uses native/x64. The Shield-only setup does not install WireGuard and cannot create VPN tunnels until the full VPN helper setup is performed. To replace it with a full helper, first disable Shield, recover and remove the Shield-only helper using the README's manual removal instructions, then install the full helper. Before manual removal, if the app is unavailable, the installed helper supports `sudo /Library/PrivilegedHelperTools/com.veilnest.app/veilnest-helper local-shield-off /Library/PrivilegedHelperTools/com.veilnest.app`. Do not delete the helper if cleanup fails.
+Install the trusted Veilnest app in Applications, open Shield, and click Set up and enable Shield. The app installs or upgrades its bundled helper after the macOS administrator prompt is approved. No Terminal interaction is needed. The setup is specific to local Shield; it does not install WireGuard or enable VPN tunneling on a new Mac. The user must disconnect an active VPN before upgrading the helper. Disable Shield before removing the app; the privileged helper is not removed by dragging an app to Trash.
 
 ## Release gates
 
