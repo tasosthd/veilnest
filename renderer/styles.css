@@ -273,13 +273,15 @@ main.dashboard .location-tabs{order:2;margin:8px 0 0}
 :root[data-theme] .connection-panel .connection-buttons #connect.connected,:root[data-theme] .connection-panel[data-phase=connecting] .connection-buttons #connect,:root[data-theme] .connection-panel .connection-buttons #pause{background:transparent;border:1px solid var(--foundation-purple);color:var(--foundation-text)}
 :root[data-theme] .connection-panel .connection-buttons #connect.connected:hover:not(:disabled),:root[data-theme] .connection-panel[data-phase=connecting] .connection-buttons #connect:hover:not(:disabled),:root[data-theme] .connection-panel .connection-buttons #pause:hover:not(:disabled){background:var(--foundation-selected)}
 :root[data-theme] .connection-panel #location-link{min-height:34px;padding:5px 8px;justify-content:center;gap:8px;border:0;background:transparent;border-radius:8px;box-shadow:none}
-:root[data-theme] .connection-panel #location-link:hover:not(:disabled){background:var(--foundation-selected)}
+:root[data-theme] .connection-panel #location-link{position:relative;flex-shrink:0;-webkit-app-region:no-drag}
+:root[data-theme] .connection-panel #location-link>span{pointer-events:none}
+:root[data-theme] .connection-panel #location-link:hover:not(:disabled),:root[data-theme] .connection-panel #location-link:focus-visible:not(:disabled){background-color:var(--foundation-selected)}
 :root[data-theme] .connection-panel #location-link #location-icon{flex:0 0 auto}
 :root[data-theme] .connection-panel #location-link .country-flag{width:21px;height:14px;flex-basis:21px}
 :root[data-theme] .connection-panel #location-link .chosen-details{flex:0 1 auto;flex-direction:row;align-items:center;gap:5px}
 :root[data-theme] .connection-panel #location-link .chosen-details b,:root[data-theme] .connection-panel #location-link .chosen-details small{color:var(--foundation-muted);font-size:12px;font-weight:400}
 :root[data-theme] .connection-panel #location-link .chosen-details small:before{content:'· ';white-space:pre}
-:root[data-theme] .connection-panel #location-link #change-location{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+:root[data-theme] .connection-panel #location-link #change-location{display:none}
 :root[data-theme] .connection-panel .progress-label,:root[data-theme] .connection-panel #pause-options p,:root[data-theme] .connection-panel #pause-countdown{color:var(--foundation-muted)}
 :root[data-theme] .connection-panel #connect-progress{background:var(--foundation-soft);accent-color:var(--foundation-purple)}
 :root[data-theme] .connection-panel #connect-progress::-webkit-progress-bar{background:var(--foundation-soft)}
