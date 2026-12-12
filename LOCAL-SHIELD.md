@@ -1,13 +1,27 @@
-# Veilnest Shield Local — Windows and macOS development preview
+# Veilnest Shield
 
-Shield opens directly from the sidebar, even without an account or VPN connection. The original Open prototype button is also available on the dashboard. A separate optional VPN filtered DNS setting still uses a server. Local Shield blocks 16 exact advertising and tracking hostnames through the native OS hosts file; it does not hide IP addresses, encrypt traffic, block all ads (including YouTube video ads), or count blocked requests. Apps may bypass system name resolution. Rules persist across restart and VPN disconnection.
+Blocks listed domains on the computer itself. No Veilnest server or account is needed.
 
-The existing authenticated, certificate-verified local helper applies a reversible, exact managed section; foreign hosts entries are preserved. Windows uninstall includes cleanup. On macOS, disable Shield before deleting the application or removing the helper.
+| Level | Blocks |
+|---|---|
+| 1 | Ads / Malware |
+| 2 | Ads / Trackers / Malware |
+| 3 | Ads / Trackers / Malware / Adult content |
 
-## macOS setup from the app
+## How it works
+The Veilnest service answers DNS on 127.0.0.1 and ::1, and points every network connection at it. Listed names get NXDOMAIN. Other names go to Cloudflare (1.1.1.1), then Quad9, over HTTPS. Local network names, and networks that block encrypted DNS, use the resolver the network provided. No queries are stored.
 
-Install the trusted Veilnest app in Applications, open Shield, and click Set up and enable Shield. The app installs or upgrades its bundled helper after the macOS administrator prompt is approved. No Terminal interaction is needed. The setup is specific to local Shield; it does not install WireGuard or enable VPN tunneling on a new Mac. The user must disconnect an active VPN before upgrading the helper. Disable Shield before removing the app; the privileged helper is not removed by dragging an app to Trash.
+With the VPN connected, the tunnel uses the same resolver. Disconnect before changing the level.
 
-## Release gates
+## Safety
+The previous DNS settings are saved before any change and restored when Shield is turned off or Veilnest is uninstalled. The service restores protection after a restart. To restore DNS by hand, run the helper with `shield-off <helper folder>` as administrator.
 
-Run the preview CI and verify real OS behavior on disposable Windows and macOS machines: native helper install and upgrade, enable and disable with VPN disconnected, DNS resolution of blocked and allowed hosts, persistence, simultaneous VPN and Shield, removal, cache, conflicting rules and file permissions. CI unit tests do not write the actual hosts file. The engineering-preview release workflow now exercises actual system hosts filtering and restoration on disposable Windows/macOS runners. This is not a comprehensive real-device or security certification.
+## Lists
+`scripts/build-blocklist.py` uses The Block List Project (Unlicense) and StevenBlack/hosts (MIT). They are downloaded when the app is built, so they update with each release.
+
+## Limits
+- DNS filtering cannot remove first-party ads, including many YouTube video ads. The bundled Browser Shield extension helps in Chrome, Edge and Brave.
+- A browser or app set to use its own encrypted DNS bypasses the Shield.
+- No list contains every ad, tracker or adult site.
+- Another program using port 53 prevents Shield from starting.
+- macOS needs the one-time administrator setup; existing installations must run it again to update the service.

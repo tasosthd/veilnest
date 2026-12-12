@@ -20,6 +20,9 @@ if [[ "$SHIELD_ONLY" -eq 0 ]]; then
   install -o root -g wheel -m 700 "$QUICK" "$ROOT/tools/wg-quick"
   install -o root -g wheel -m 700 "$GO" "$ROOT/tools/wireguard-go"
 fi
+# Packaged apps keep the Shield database in Resources, two levels above the helper.
+LIST="$(dirname "$HELPER")/../../shield/blocklist.bin"
+[[ ! -f "$LIST" ]] || install -o root -g wheel -m 600 "$LIST" "$ROOT/shield.bin"
 "$ROOT/veilnest-helper" init "$ROOT"
 CLIENT="$HOME_DIR/Library/Application Support/Veilnest"; sudo -u "$USER_NAME" mkdir -p "$CLIENT"
 # Stream to user-owned destination without following user symlinks as root.

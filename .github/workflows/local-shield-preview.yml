@@ -1,7 +1,7 @@
 name: Local Shield preview checks
 on:
   push:
-    branches: [feature/shield-local-windows]
+    branches: [feature/shield-local-windows, feature/shield-levels]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,81 @@ jobs:
       - name: Run native tests (no system hosts writes)
         working-directory: native
         run: go test ./...
+  real-system:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/build-blocklist.py shield-dist/blocklist.bin
+      - name: Check the real lists
+        shell: bash
+        working-directory: native
+        run: VEILNEST_BLOCKLIST="$PWD/../shield-dist/blocklist.bin" go test -run RealBlocklist -v ./...
+      - name: Block and restore through the real OS resolver (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          go -C native build -o ../veilnest-helper.exe .
+          python scripts/test-shield.py ./veilnest-helper.exe shield-dist/blocklist.bin
+      - name: Block and restore through the real OS resolver (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          go -C native build -o ../veilnest-helper .
+          sudo env GITHUB_ACTIONS=true "$(which python)" scripts/test-shield.py ./veilnest-helper shield-dist/blocklist.bin
+  # The release workflow publishes on merge, so prove the installer works first.
+  shield-extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:shield-extension
+      - run: npm run test:shield-extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shield-extension
+          path: browser-extension/dist
+  windows-installer:
+    needs: shield-extension
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VEILNEST_API_URL: https://example.invalid
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: shield-extension
+          path: browser-extension/dist
+      - run: npm run prepare:renderer
+      - run: npm run build:native
+      - shell: powershell
+        run: .\scripts\package-engine.ps1
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - shell: powershell
+        run: .\scripts\test-windows-installer.ps1
   javascript-syntax:
     runs-on: ubuntu-latest
     steps:

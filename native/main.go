@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -161,7 +162,7 @@ func connect(c string, kill bool) error {
 			return e
 		}
 	}
-	if e := os.WriteFile(configPath(), []byte(c), 0600); e != nil {
+	if e := os.WriteFile(configPath(), []byte(tunnelDNS(c)), 0600); e != nil {
 		return errors.New("Cannot write protected config")
 	}
 	var e error
@@ -258,6 +259,10 @@ func run() error {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		// Read the whole request before answering: Windows resets a connection closed
+		// with unread data, which can lose the reply.
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 8192))
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		reply := func(code int, v any) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(v) }
 		if r.Method != "POST" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+string(token))) != 1 {
 			reply(401, map[string]string{"error": "Unauthorized"})
@@ -278,6 +283,22 @@ func run() error {
 				}
 			}
 			reply(200, result)
+		case "/shield-status":
+			reply(200, getShield())
+		case "/shield-set":
+			var req struct{ Level *int `json:"level"` }
+			d := json.NewDecoder(io.LimitReader(r.Body, 128))
+			d.DisallowUnknownFields()
+			if d.Decode(&req) != nil || req.Level == nil {
+				reply(400, map[string]string{"error": "Invalid Shield request"})
+				return
+			}
+			state, err := setShield(*req.Level)
+			if err != nil {
+				reply(500, map[string]string{"error": err.Error()})
+				return
+			}
+			reply(200, state)
 		case "/local-shield-status":
             state, err := getLocalShield()
             if err != nil { reply(500, map[string]string{"error": err.Error()}); return }
@@ -318,6 +339,8 @@ func run() error {
 			reply(404, map[string]string{"error": "Unknown action"})
 		}
 	})
+	mu.Lock()
+	go resumeShield()
 	go func() {
 		for range time.NewTicker(5 * time.Second).C {
 			mu.Lock()
@@ -327,7 +350,7 @@ func run() error {
 			mu.Unlock()
 		}
 	}()
-	s := &http.Server{Addr: "127.0.0.1:47683", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 30 * time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
+	s := &http.Server{Addr: "127.0.0.1:47683", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
 	return s.ListenAndServeTLS(filepath.Join(root, "cert.pem"), filepath.Join(root, "key.pem"))
 }
 func main() {
@@ -347,6 +370,8 @@ func main() {
 		e = run()
 	case "recover":
 		e = stop()
+	case "shield-off":
+		e = shieldOff()
     case "local-shield-on":
         _, e = setLocalShield(true)
     case "local-shield-off":

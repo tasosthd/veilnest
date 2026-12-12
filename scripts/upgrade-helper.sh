@@ -38,6 +38,8 @@ STOPPED=1
 "$OLD" recover "$ROOT"
 /bin/mv -f "$STAGE" "$OLD"
 SWAPPED=1
+LIST="$(/usr/bin/dirname "$NEW")/../../shield/blocklist.bin"
+[[ ! -f "$LIST" ]] || /usr/bin/install -o root -g wheel -m 600 "$LIST" "$ROOT/shield.bin"
 /bin/launchctl bootstrap system "$PLIST"
 /bin/launchctl print "system/$LABEL" >/dev/null
 echo 'Helper upgraded. Open Shield in Veilnest and check its status.'
