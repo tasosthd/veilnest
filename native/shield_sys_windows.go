@@ -48,7 +48,7 @@ func powershell(script string) (string, error) {
 
 func systemInterfaces() ([]netIface, error) {
 	out, err := powershell(`$base='HKLM:\SYSTEM\CurrentControlSet\Services'
-function words($s){@("$s" -split '[ ,]+' | Where-Object {$_})}
+function words($s){@("$s" -split '[^0-9A-Fa-f.:]+' | Where-Object {$_})}
 # Bridged and teamed adapters have no DNS settings of their own.
 $bound=@(Get-DnsClientServerAddress | ForEach-Object {$_.InterfaceIndex})
 $list=@(Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.Name -ne 'veilnest' -and $bound -contains $_.ifIndex} | ForEach-Object {
@@ -61,6 +61,9 @@ ConvertTo-Json -InputObject $list -Depth 3 -Compress`)
 	var list []netIface
 	if err != nil || json.Unmarshal([]byte(out), &list) != nil {
 		return nil, errors.New("Cannot read Windows network adapters")
+	}
+	for i := range list {
+		list[i].Static, list[i].DHCP = validServers(list[i].Static), validServers(list[i].DHCP)
 	}
 	return list, nil
 }

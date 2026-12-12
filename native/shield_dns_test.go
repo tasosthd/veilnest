@@ -145,6 +145,13 @@ func TestTunnelDNSFollowsShield(t *testing.T) {
 	}
 }
 
+func TestPaddedRegistryServers(t *testing.T) {
+	got := validServers([]string{"127.0.0.1\x00\x00", "::1\x00", "\x00", "junk"})
+	if len(got) != 2 || got[0] != "127.0.0.1" || !hasLoopback(got) {
+		t.Fatalf("padded values not cleaned: %q", got)
+	}
+}
+
 // Runs only when CI provides the real database.
 func TestRealBlocklist(t *testing.T) {
 	path := os.Getenv("VEILNEST_BLOCKLIST")

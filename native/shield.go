@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -38,6 +37,19 @@ var shield *shieldDNS // guarded by mu
 var shieldConfig shieldSaved
 
 func shieldPath() string { return filepath.Join(root, "shield-state.json") }
+
+// validServers drops anything that is not an address. Windows can pad registry
+// values with NUL characters.
+func validServers(raw []string) []string {
+	list := []string{}
+	for _, s := range raw {
+		s = strings.Trim(s, "\x00 \t\r\n,")
+		if net.ParseIP(s) != nil {
+			list = append(list, s)
+		}
+	}
+	return list
+}
 
 func hasLoopback(servers []string) bool {
 	for _, s := range servers {
@@ -101,7 +113,6 @@ func applyDNS() error {
 	}
 	sort.Strings(shieldConfig.Fallback)
 	shield.fallback.Store(append([]string{}, shieldConfig.Fallback...))
-	println(fmt.Sprintf("DIAG apply current=%+v pending=%v original=%v", interfaces, pending, shieldConfig.Original))
 	// Save before changing anything, so a crash can always be undone.
 	if err = writeShield(); err != nil {
 		return err
@@ -137,7 +148,6 @@ func restoreDNS() error {
 			targets[id] = true
 		}
 	}
-	println(fmt.Sprintf("DIAG restore saved=%+v current=%+v targets=%v", saved, interfaces, targets))
 	var failed error
 	for id := range targets {
 		servers, listed := current[id]
@@ -145,9 +155,7 @@ func restoreDNS() error {
 		if listed && !hasLoopback(servers) {
 			continue
 		}
-		e := systemSetDNS(id, saved.Original[id])
-		println(fmt.Sprintf("DIAG set %s %v -> %v", id, saved.Original[id], e))
-		if e != nil {
+		if e := systemSetDNS(id, saved.Original[id]); e != nil {
 			failed = e
 		}
 	}
