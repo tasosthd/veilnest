@@ -1,7 +1,7 @@
 import {convertWithAdguard} from '@ghostery/urlfilter2dnr';
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
-import {resolve,join} from 'node:path';
+import {join} from 'node:path';
 
 const root=process.cwd();
 const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
@@ -70,7 +70,7 @@ const accepted=converted.rules.filter(rule=>{
 if(accepted.length<2500)throw Error('Filter conversion produced too few usable network rules: '+accepted.length);
 const MAX_RULES=28000;
 if(accepted.length>MAX_RULES)throw Error('Converted filter rules exceed the safe 28,000-rule budget ('+accepted.length+'). Review the ruleset allocation instead of silently dropping exceptions.');
-const rules=accepted.map((rule,index)=>({...rule,id:index+1}));
+const rules=accepted.map((rule,index)=>({...rule,id:index+1,priority:Number.isInteger(rule.priority)&&rule.priority>0?rule.priority:1}));
 const domainObject={};
 for(const [domain,selectors] of cosmetics.domains)domainObject[domain]=[...selectors].slice(0,120);
 const exceptionObject={};
@@ -107,6 +107,8 @@ await Promise.all([
  writeFile(join(out,'content.js'),await readFile(join(root,'browser-extension','content.js'))),
  writeFile(join(out,'popup.html'),await readFile(join(root,'browser-extension','popup.html'))),
  writeFile(join(out,'popup.js'),await readFile(join(root,'browser-extension','popup.js'))),
- writeFile(join(out,'popup.css'),await readFile(join(root,'browser-extension','popup.css')))
+ writeFile(join(out,'popup.css'),await readFile(join(root,'browser-extension','popup.css'))),
+ writeFile(join(out,'README.md'),await readFile(join(root,'browser-extension','README.md'))),
+ writeFile(join(out,'THIRD-PARTY-NOTICES.md'),await readFile(join(root,'browser-extension','THIRD-PARTY-NOTICES.md')))
 ]);
 console.log(JSON.stringify({version,networkRules:rules.length,cosmeticGeneric:cosmeticData.generic.length,cosmeticDomains:Object.keys(domainObject).length,converterErrors:converted.errors.length,converterLimitations:converted.limitations.length}));
