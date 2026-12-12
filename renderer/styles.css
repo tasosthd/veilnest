@@ -182,7 +182,7 @@ main.dashboard.map-mode{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)
 .shell{position:relative;grid-template-columns:58px minmax(0,1fr)}
 .shell>main{grid-column:2;min-width:0}
 .shell>.sidebar,:root[data-theme="dark"] .shell>.sidebar{position:absolute;z-index:20;inset:8px auto 8px 8px;margin:0;width:50px;padding:8px 5px;overflow:hidden;transition:width 180ms ease,box-shadow 180ms ease;align-items:stretch}
-.shell>.sidebar:hover,.shell>.sidebar:has(:focus-visible){width:min(210px,calc(100vw - 16px));box-shadow:8px 0 22px #00000018}
+.shell>.sidebar:hover,.shell>.sidebar:has(:focus-visible),:root[data-theme="dark"] .shell>.sidebar:hover,:root[data-theme="dark"] .shell>.sidebar:has(:focus-visible){width:min(210px,calc(100vw - 16px));box-shadow:8px 0 22px #00000018}
 .shell>.sidebar .nav{width:100%;min-width:0}
 .shell>.sidebar .nav button{width:100%;justify-content:flex-start;padding:9px;gap:12px;overflow:hidden;white-space:nowrap;flex-shrink:0}
 .shell>.sidebar .nav .brand-nav{width:25px;height:25px;margin-left:-2px;margin-right:-2px}
