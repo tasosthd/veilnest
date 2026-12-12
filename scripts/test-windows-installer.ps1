@@ -53,11 +53,27 @@ try {
   const status=await waitForHelper(()=>helper.status(),{attempts:60});
   if(status.up!==false || status.handshake!==false) throw Error('Unexpected tunnel state after restart');
   console.log('Authenticated desktop helper status passed');
+  const before=await helper.localShieldStatus();
+  if(!before.supported || before.enabled) throw Error('Expected Local Shield disabled on clean CI runner');
+  try {
+    const on=await helper.localShieldSet(true);
+    if(!on.enabled || on.domains<1) throw Error('Local Shield did not enable');
+    const {lookup}=await import('node:dns/promises');
+    const blocked=await lookup('ad.doubleclick.net',{family:4});
+    if(blocked.address!=='0.0.0.0') throw Error('Windows system resolver did not block the test domain');
+    if((await helper.status()).up) throw Error('Shield unexpectedly connected a VPN tunnel');
+    console.log('Real Windows Local Shield enabled without a VPN; OS resolver verified');
+  } finally {
+    const off=await helper.localShieldSet(false);
+    if(off.enabled) throw Error('Local Shield did not disable');
+  }
 } catch(error) {
   console.error('Desktop helper restart probe failed: '+(error.code||error.message));
   process.exitCode=1;
 }
 '@
+  $hosts=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+  $hostsBefore=(Get-FileHash -LiteralPath $hosts).Hash
   $OutputEncoding=New-Object System.Text.UTF8Encoding($false)
   try {
     $probe | & node --input-type=module
@@ -69,7 +85,8 @@ try {
     Write-Host "Helper task state: $($task.State); last task result: $($info.LastTaskResult); listening: $listening"
     throw
   }
-  Write-Host 'Clean-install and service restart checks passed.'
+  if((Get-FileHash -LiteralPath $hosts).Hash -ne $hostsBefore){throw 'Local Shield did not restore original hosts bytes'}
+  Write-Host 'Clean-install, service restart and real Local Shield checks passed.'
 }finally{
   Get-Process -Name Veilnest -ErrorAction SilentlyContinue | Stop-Process -Force
   $uninstaller=Join-Path $app 'Uninstall Veilnest.exe'

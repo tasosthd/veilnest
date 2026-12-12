@@ -99,6 +99,9 @@ jobs:
       - run: npm ci
       - run: npm version --no-git-tag-version ${{ needs.release.outputs.version }} --allow-same-version
       - run: npm run prepare:renderer && npm run build:native
+      - name: Verify real macOS Local Shield
+        if: runner.os == 'macOS'
+        run: bash scripts/test-mac-local-shield.sh
       - name: Parse PowerShell installer scripts
         if: runner.os == 'Windows'
         shell: powershell

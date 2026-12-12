@@ -347,6 +347,8 @@ func main() {
 		e = run()
 	case "recover":
 		e = stop()
+    case "local-shield-on":
+        _, e = setLocalShield(true)
     case "local-shield-off":
         _, e = setLocalShield(false)
 	default:

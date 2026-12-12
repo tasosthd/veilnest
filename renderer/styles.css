@@ -247,7 +247,7 @@ main.dashboard .location-tabs{order:2;margin:8px 0 0}
 #server-list .favorite-button{width:25px;height:32px;opacity:.65}
 #server-list .favorite-button svg{width:16px;height:16px}
 #server-list .favorite-button:hover,#server-list .favorite-button:focus-visible,#server-list .favorite-button[aria-pressed=true]{opacity:1}
-:root:not(.simulation-active) .demo-toolbar{display:none}
+:root:not(.simulation-active) .demo-toolbar{display:flex}
 :root[data-theme] .connection-panel{color-scheme:inherit;background:var(--foundation-panel);color:var(--foundation-text);--muted:var(--foundation-muted);--text:var(--foundation-text);--line:var(--foundation-edge);--accent:var(--foundation-purple);border:1.5px solid var(--foundation-edge);border-radius:19px;box-shadow:none;padding:clamp(20px,4vh,36px) clamp(14px,2.1vw,25px) 15px;flex:1 0 auto;min-height:0;gap:0;overflow:visible}
 :root[data-theme] .connection-panel .connection-head{display:flex;flex-direction:column-reverse;align-items:center;text-align:center;gap:16px;padding:0}
 :root[data-theme] .connection-panel .connection-head h2,:root[data-theme] .connection-panel .connection-head h2::first-line{font-size:clamp(23px,3vw,30px);line-height:1.15;letter-spacing:-.6px;color:var(--foundation-text);font-weight:750;margin:0;max-width:none;white-space:normal}
