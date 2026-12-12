@@ -49,7 +49,9 @@ func powershell(script string) (string, error) {
 func systemInterfaces() ([]netIface, error) {
 	out, err := powershell(`$base='HKLM:\SYSTEM\CurrentControlSet\Services'
 function words($s){@("$s" -split '[ ,]+' | Where-Object {$_})}
-$list=@(Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.Name -ne 'veilnest'} | ForEach-Object {
+# Bridged and teamed adapters have no DNS settings of their own.
+$bound=@(Get-DnsClientServerAddress | ForEach-Object {$_.InterfaceIndex})
+$list=@(Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.Name -ne 'veilnest' -and $bound -contains $_.ifIndex} | ForEach-Object {
  $g=$_.InterfaceGuid
  $a=Get-ItemProperty "$base\Tcpip\Parameters\Interfaces\$g" -ErrorAction SilentlyContinue
  $b=Get-ItemProperty "$base\Tcpip6\Parameters\Interfaces\$g" -ErrorAction SilentlyContinue
@@ -80,7 +82,7 @@ func systemSetDNS(id string, servers []string) error {
 	}
 	// An adapter that no longer exists has nothing to change.
 	_, err := powershell(`$a=Get-NetAdapter -IncludeHidden | Where-Object {$_.InterfaceGuid -eq '` + id + `'} | Select-Object -First 1
-if($a){Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex ` + change + `}`)
+if($a -and (Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue)){Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex ` + change + `}`)
 	if err != nil {
 		return errors.New("Windows could not change DNS settings. " + err.Error())
 	}
