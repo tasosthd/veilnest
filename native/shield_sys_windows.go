@@ -3,15 +3,19 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf16"
 )
 
@@ -26,7 +30,20 @@ func powershell(script string) (string, error) {
 	for _, unit := range utf16.Encode([]rune("$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';" + script)) {
 		encoded = binary.LittleEndian.AppendUint16(encoded, unit)
 	}
-	return command(exe, "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
+	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
+	var problem bytes.Buffer
+	cmd.Stderr = &problem
+	out, err := cmd.Output()
+	if err != nil {
+		detail := strings.Join(strings.Fields(problem.String()), " ")
+		if len(detail) > 600 {
+			detail = detail[:600]
+		}
+		return "", errors.New("PowerShell failed: " + detail)
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 func systemInterfaces() ([]netIface, error) {
@@ -65,7 +82,7 @@ func systemSetDNS(id string, servers []string) error {
 	_, err := powershell(`$a=Get-NetAdapter -IncludeHidden | Where-Object {$_.InterfaceGuid -eq '` + id + `'} | Select-Object -First 1
 if($a){Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex ` + change + `}`)
 	if err != nil {
-		return errors.New("Windows could not change DNS settings")
+		return errors.New("Windows could not change DNS settings. " + err.Error())
 	}
 	return nil
 }
