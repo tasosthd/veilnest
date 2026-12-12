@@ -53,14 +53,26 @@ try {
   const status=await waitForHelper(()=>helper.status(),{attempts:60});
   if(status.up!==false || status.handshake!==false) throw Error('Unexpected tunnel state after restart');
   console.log('Authenticated desktop helper status passed');
+  console.log('Checking Local Shield status');
   const before=await helper.localShieldStatus();
   if(!before.supported || before.enabled) throw Error('Expected Local Shield disabled on clean CI runner');
   try {
+    console.log('Enabling Local Shield');
     const on=await helper.localShieldSet(true);
     if(!on.enabled || on.domains<1) throw Error('Local Shield did not enable');
     const {lookup}=await import('node:dns/promises');
-    const blocked=await lookup('ad.doubleclick.net',{family:4});
-    if(blocked.address!=='0.0.0.0') throw Error('Windows system resolver did not block the test domain');
+    console.log('Verifying blocked hostname via system resolver');
+    // Windows may report no usable address for an unspecified-address mapping.
+    const {readFile}=await import('node:fs/promises');
+    const {join}=await import('node:path');
+    const hosts=await readFile(join(process.env.SystemRoot,'System32','drivers','etc','hosts'),'utf8');
+    if(!hosts.includes('0.0.0.0 ad.doubleclick.net'))throw Error('Managed mapping missing');
+    try{
+      const blocked=await lookup('ad.doubleclick.net',{family:4});
+      if(blocked.address!=='0.0.0.0')throw Error('Windows system resolver returned a routable address');
+    }catch(error){if(!['ENOENT','ENOTFOUND','EAI_NODATA'].includes(error.code))throw error;}
+    const allowed=await lookup('localhost',{family:4});
+    if(allowed.address!=='127.0.0.1')throw Error('Unrelated local name resolution failed');
     if((await helper.status()).up) throw Error('Shield unexpectedly connected a VPN tunnel');
     console.log('Real Windows Local Shield enabled without a VPN; OS resolver verified');
   } finally {
@@ -68,7 +80,7 @@ try {
     if(off.enabled) throw Error('Local Shield did not disable');
   }
 } catch(error) {
-  console.error('Desktop helper restart probe failed: '+(error.code||error.message));
+  console.error('Desktop helper / Local Shield probe failed: '+error.message+' ('+(error.code||'no code')+')');
   process.exitCode=1;
 }
 '@

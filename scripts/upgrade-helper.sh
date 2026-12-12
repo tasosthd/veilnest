@@ -1,6 +1,7 @@
 #!/bin/bash
 # Manual developer-preview upgrade. Use only a trusted Veilnest release binary.
 set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [[ $EUID -eq 0 && $# -eq 1 ]] || { echo 'Usage: sudo upgrade-helper.sh HELPER_BINARY'; exit 1; }
 NEW=$1
 ROOT=/Library/PrivilegedHelperTools/com.veilnest.app

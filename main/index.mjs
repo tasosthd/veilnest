@@ -1,6 +1,6 @@
 import {trayImage,trayPhaseFor,trayPng,taskbarOverlay} from './tray-icon.mjs';
 import {app,BrowserWindow,protocol,session,ipcMain,Menu,Tray,nativeImage,Notification,shell,globalShortcut,safeStorage,net,powerMonitor,nativeTheme} from 'electron';
-import updater from 'electron-updater';import {join,dirname,resolve,extname} from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';import {hostname} from 'node:os';import {Tunnel,generateDeviceKey,updateReducer} from './core.mjs';import {createHelper} from './helper.mjs';
+import updater from 'electron-updater';import {join,dirname,resolve,extname} from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';import {hostname,userInfo} from 'node:os';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {Tunnel,generateDeviceKey,updateReducer} from './core.mjs';import {createHelper} from './helper.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'), renderer=join(root,'renderer');const test=process.env.VEILNEST_E2E==='1'&&(!app.isPackaged||process.env.VEILNEST_PACKAGED_TEST_ONLY==='1'&&process.platform==='linux');
 protocol.registerSchemesAsPrivileged([{scheme:'veilnest',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 if(!app.requestSingleInstanceLock()){app.quit()}else{app.on('second-instance',()=>{show();if(ses)refresh()})}
@@ -43,6 +43,28 @@ function installUpdate(){if(tunnel.busy)throw Error('Wait for the connection tra
 function update(event,value){updateState=updateReducer(updateState,event,value);if(manualUpdate||event==='ready')send('update',updateState);if(['ready','none','error'].includes(event))manualUpdate=false;}
 function configureUpdater(){auto.autoDownload=true;auto.autoInstallOnAppQuit=false; // gated on safe disconnect, then true immediately before quit
  auto.on('checking-for-update',()=>update('checking'));auto.on('update-available',()=>update('available'));auto.on('download-progress',p=>update('progress',p.percent));auto.on('update-downloaded',i=>update('ready',i.version));auto.on('update-not-available',()=>update('none'));auto.on('error',e=>update('error',e.message));if(app.isPackaged&&!test){setTimeout(()=>auto.checkForUpdates().catch(()=>{}),15000);setInterval(()=>auto.checkForUpdates().catch(()=>{}),6*3600000)}}
+let shieldSetupRunning=false;
+async function setupMacShield(){
+ if(test||process.platform!=='darwin'||!app.isPackaged)throw Error('Install the packaged Mac app first.');
+ if(shieldSetupRunning)throw Error('Shield setup is already running.');
+ if(!['disconnected','paused'].includes(tunnel.state.phase))throw Error('Disconnect the VPN before setting up Shield.');
+ const resources=process.resourcesPath;
+ if(resources!=='/Applications/Veilnest.app/Contents/Resources' && resources!==join(userInfo().homedir,'Applications','Veilnest.app','Contents','Resources'))throw Error('Move Veilnest into Applications and reopen it first.');
+ const architecture=process.arch==='arm64'?'arm64':process.arch==='x64'?'x64':null;
+ if(!architecture)throw Error('Unsupported Mac architecture.');
+ const user=userInfo().username;
+ if(!/^[a-zA-Z0-9._-]+$/.test(user)||user==='root')throw Error('Unsupported Mac user.');
+ const helper=join(resources,'native',architecture,'veilnest-helper');
+ const installer=join(resources,'install-helper.sh'),upgrade=join(resources,'upgrade-helper.sh');
+ const appleScript='on run argv\nset helperRoot to "/Library/PrivilegedHelperTools/com.veilnest.app"\nset cmd to "if /bin/test -d " & quoted form of helperRoot & "; then /bin/bash " & quoted form of item 2 of argv & " " & quoted form of item 3 of argv & "; else /bin/bash " & quoted form of item 1 of argv & " " & quoted form of item 3 of argv & " " & quoted form of item 4 of argv & "; fi"\ndo shell script cmd with administrator privileges\nend run';
+ shieldSetupRunning=true;
+ try{
+  try{await promisify(execFile)('/usr/bin/osascript',['-e',appleScript,installer,upgrade,helper,user],{timeout:180000,maxBuffer:16384});}
+  catch(e){if(String(e.stderr||'').includes('-128'))throw Error('Administrator approval cancelled.');throw Error('Mac Shield setup could not finish. Verify Veilnest is in Applications and try again.');}
+  const service=createHelper(false);
+  for(let i=0;i<15;i++){try{const status=await service.localShieldStatus();return status.enabled?status:await service.localShieldSet(true);}catch(e){if(i===14)throw e;await new Promise(r=>setTimeout(r,500));}}
+ }finally{shieldSetupRunning=false;}
+}
 function register(){const handle=(name,fn)=>ipcMain.handle(name,async(e,args)=>{if(e.sender!==win?.webContents||e.senderFrame!==win.webContents.mainFrame||!e.senderFrame.url.startsWith('veilnest://app/'))throw Error('Forbidden sender');try{return {ok:true,value:await fn(args)}}catch(err){remember('Action failed: '+name);return {ok:false,error:String(err.message).slice(0,240)}}});
  handle('prototype-notify',a=>{if(!settings.prototypeMode||tunnel.state.phase!=='disconnected'||!['connected','disconnected'].includes(a?.phase)||typeof a.country!=='string'||a.country.length>80)return false;const next=a.phase==='connected';if(next===prototypeConnected)return true;prototypeConnected=next;trayMenu();if(!test&&Notification.isSupported())new Notification({title:'Veilnest',icon:nativeImage.createFromBuffer(trayPng(64,'brand')),body:next?'Connected to '+a.country+' — Prototype (no VPN protection)':'Prototype disconnected'}).show();return true});
  handle('bootstrap',async()=>({...await refresh(),settings,state:tunnel.state,update:updateState,platform:process.platform,version:app.getVersion(),test}));
@@ -57,6 +79,7 @@ function register(){const handle=(name,fn)=>ipcMain.handle(name,async(e,args)=>{
  handle('recover',async()=>tunnel.disconnect());
  const localShieldHelper=()=>createHelper(false);
  handle('local-shield-status',async()=>test||!['win32','darwin'].includes(process.platform)?{supported:false,enabled:false,domains:0}:localShieldHelper().localShieldStatus());
+ handle('local-shield-setup',async()=>setupMacShield());
  handle('local-shield-set',async enabled=>{if(typeof enabled!=='boolean'||test||!['win32','darwin'].includes(process.platform))throw Error('Local Shield is unavailable');return localShieldHelper().localShieldSet(enabled)});
 }
 app.whenReady().then(async()=>{if(process.platform==='win32')app.setAppUserModelId('com.veilnest.app');if(test&&process.env.VEILNEST_E2E_DATA)app.setPath('userData',process.env.VEILNEST_E2E_DATA);await load();nativeTheme.themeSource=settings.theme;nativeTheme.on('updated',refreshWindowTheme);let runtime={};try{runtime=JSON.parse(await readFile(join(renderer,'runtime.json'),'utf8'))}catch{}apiBase=(test?process.env.VEILNEST_API_URL:runtime.apiUrl||process.env.VEILNEST_API_URL||'').replace(/\/$/,'');if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(apiBase)&&!(test&&/^http:\/\/127\.0\.0\.1:\d+$/.test(apiBase)))throw Error('Configure VEILNEST_API_URL at build time (HTTPS required)');ses=session.fromPartition('persist:veilnest');ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.setPermissionCheckHandler(()=>false);ses.protocol.handle('veilnest',async request=>{const u=new URL(request.url);if(u.hostname!=='app')return new Response('Forbidden',{status:403});const file=u.pathname==='/'?'index.html':u.pathname.slice(1);if(!['index.html','styles.css','app.js','logo.png','world.svg','map.js','countries.js'].includes(file)&&!/^flags\/[a-z]{2,3}\.svg$/.test(file))return new Response('Not found',{status:404});return net.fetch(pathToFileURL(join(renderer,file)).href)});tunnel=new Tunnel({api,helper:createHelper(test),keys,deviceName:hostname().slice(0,80),change:s=>{send('tunnel',s);if(lastPhase===s.phase){if(trayPhase!==trayPhaseFor(s))trayMenu();else updateTaskbar();return}lastPhase=s.phase;if(s.phase==='connected'&&typeof s.serverId==='string'&&/^[a-z0-9-]{1,60}$/.test(s.serverId)){settings.recentServers=[s.serverId,...settings.recentServers.filter(id=>id!==s.serverId)].slice(0,3);send('settings',settings);save().catch(()=>remember('Recent locations could not be saved'))}if(s.phase==='connected'||s.phase==='disconnected')refresh();trayMenu();remember('Tunnel '+s.phase);if(s.phase==='connected'||s.phase==='disconnected')if(Notification.isSupported()&&!test)new Notification({title:'Veilnest',icon:nativeImage.createFromBuffer(trayPng(64,'brand')),body:s.phase==='connected'?'WireGuard handshake confirmed':'Disconnected'}).show()}});

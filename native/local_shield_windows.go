@@ -12,12 +12,16 @@ import (
 )
 
 func shieldHostsPath() (string, error) {
- systemRoot := os.Getenv("SystemRoot")
- if !filepath.IsAbs(systemRoot) { return "", errors.New("Windows directory is unavailable") }
+ var buf [32768]uint16
+ proc := syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemWindowsDirectoryW")
+ n, _, _ := proc.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+ if n == 0 || n >= uintptr(len(buf)) { return "", errors.New("Windows directory is unavailable") }
+ systemRoot := syscall.UTF16ToString(buf[:n])
+ if !filepath.IsAbs(systemRoot) { return "", errors.New("Windows directory is invalid") }
  path := filepath.Join(systemRoot, "System32", "drivers", "etc", "hosts")
  for _, p := range []string{filepath.Dir(path), path} {
   info, err := os.Lstat(p)
-  if err != nil { return "", err }
+  if err != nil { return "", errors.New("Cannot inspect Windows hosts path: " + err.Error()) }
   if info.Mode()&os.ModeSymlink != 0 { return "", errors.New("Unexpected hosts path") }
   // Lstat rejects symbolic links; refuse other reparse points as well.
   attrs, err := syscall.GetFileAttributes(syscall.StringToUTF16Ptr(p))
@@ -75,7 +79,7 @@ func setLocalShield(enable bool) (localShieldState, error) {
  if err != nil { return localShieldState{}, err }
  if err = replaceShieldHosts(path, before, after); err != nil { return localShieldState{}, err }
  if !bytes.Equal(before, after) {
-  if _, err = command(filepath.Join(os.Getenv("SystemRoot"), "System32", "ipconfig.exe"), "/flushdns"); err != nil {
+  if _, err = command(filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(path))), "ipconfig.exe"), "/flushdns"); err != nil {
    return localShieldState{}, errors.New("Hosts file updated but DNS cache flush failed; restart affected applications")
   }
  }

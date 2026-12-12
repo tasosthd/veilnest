@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo'; exit 1; }
 if [[ $# -eq 2 ]]; then
   HELPER=$1; USER_NAME=$2; SHIELD_ONLY=1
