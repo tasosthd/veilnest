@@ -12,7 +12,7 @@ concurrency:
 jobs:
   release:
     if: ${{ vars.VEILNEST_API_URL != '' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[bootstrap]')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
