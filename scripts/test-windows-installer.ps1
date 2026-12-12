@@ -86,6 +86,14 @@ try {
     throw
   }
   if((Get-FileHash -LiteralPath $hosts).Hash -ne $hostsBefore){throw 'Local Shield did not restore original hosts bytes'}
+  # Leave Shield on deliberately: the packaged uninstaller must restore the hosts file.
+  $enableProbe=@'
+import {createHelper} from './main/helper.mjs';
+const state=await createHelper(false).localShieldSet(true);
+if(!state.enabled)throw Error('Local Shield did not enable before uninstall');
+'@
+  $enableProbe | & node --input-type=module
+  if($LASTEXITCODE -ne 0){throw 'Could not enable Shield for uninstall test'}
   Write-Host 'Clean-install, service restart and real Local Shield checks passed.'
 }finally{
   Get-Process -Name Veilnest -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -94,4 +102,5 @@ try {
   $p=Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
   if($p.ExitCode -ne 0){throw "Uninstaller failed: $($p.ExitCode)"}
   if((Get-ScheduledTask -TaskName VeilnestHelper -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $root)){throw 'Uninstall did not remove the connection service'}
+  if($hostsBefore -and (Get-FileHash -LiteralPath $hosts).Hash -ne $hostsBefore){throw 'Uninstall did not restore original hosts bytes'}
 }
