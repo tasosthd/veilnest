@@ -256,8 +256,8 @@ func networkSignature() string {
 }
 
 // resumeShield restores protection after a reboot and follows network changes.
+// The caller holds mu, so no request can observe a half-restored state.
 func resumeShield() {
-	mu.Lock()
 	if level := readShield().Level; level >= 1 && level <= 3 && shieldSupported {
 		if err := startShield(level); err != nil {
 			_ = restoreDNS()

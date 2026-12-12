@@ -92,4 +92,7 @@ if($a -and (Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ErrorAction S
 	return nil
 }
 
-func systemFlush() { _, _ = powershell("Clear-DnsClientCache") }
+// ipconfig starts far faster than PowerShell.
+func systemFlush() {
+	_, _ = command(filepath.Join(os.Getenv("SystemRoot"), "System32", "ipconfig.exe"), "/flushdns")
+}

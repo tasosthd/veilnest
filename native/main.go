@@ -334,6 +334,7 @@ func run() error {
 			reply(404, map[string]string{"error": "Unknown action"})
 		}
 	})
+	mu.Lock()
 	go resumeShield()
 	go func() {
 		for range time.NewTicker(5 * time.Second).C {
@@ -344,7 +345,7 @@ func run() error {
 			mu.Unlock()
 		}
 	}()
-	s := &http.Server{Addr: "127.0.0.1:47683", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 30 * time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
+	s := &http.Server{Addr: "127.0.0.1:47683", Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
 	return s.ListenAndServeTLS(filepath.Join(root, "cert.pem"), filepath.Join(root, "key.pem"))
 }
 func main() {

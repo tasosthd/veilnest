@@ -48,9 +48,12 @@ def call(action, body=None):
     request = urllib.request.Request("https://127.0.0.1:47683/" + action, method="POST",
                                      data=json.dumps(body or {}).encode(),
                                      headers={"Authorization": "Bearer " + token})
+    started = time.time()
     try:
-        with opener.open(request, timeout=40) as response:
-            return json.load(response)
+        with opener.open(request, timeout=45) as response:
+            result = json.load(response)
+            print(f"   {action} {body or ''} took {time.time() - started:.1f}s", flush=True)
+            return result
     except urllib.error.HTTPError as error:
         raise SystemExit(f"{action} failed: {error.read().decode()}")
 
@@ -84,7 +87,6 @@ try:
     helper.kill()
     helper.wait()
     helper = start()
-    time.sleep(3)
     expect(call("shield-status")["level"] == 3, "level survives a restart")
     expect(resolves("example.com") and not resolves("doubleclick.net"), "protection resumes after a restart")
 
