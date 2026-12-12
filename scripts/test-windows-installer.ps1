@@ -53,6 +53,11 @@ try {
   const status=await waitForHelper(()=>helper.status(),{attempts:60});
   if(status.up!==false || status.handshake!==false) throw Error('Unexpected tunnel state after restart');
   console.log('Authenticated desktop helper status passed');
+  const installed=await helper.shieldStatus();
+  if(!installed.supported) throw Error('Shield unavailable in the installed service');
+  const active=await helper.shieldSet(3);
+  if(!active.running || active.domains<1000000) throw Error('Installed Shield did not start');
+  if((await helper.shieldSet(0)).running) throw Error('Installed Shield did not stop');
   console.log('Checking Local Shield status');
   const before=await helper.localShieldStatus();
   if(!before.supported || before.enabled) throw Error('Expected Local Shield disabled on clean CI runner');

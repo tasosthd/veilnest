@@ -56,6 +56,10 @@
         "to": "upgrade-helper.sh"
       },
       {
+        "from": "shield-dist",
+        "to": "shield"
+      },
+      {
         "from": "tray-dist",
         "to": "tray"
       },

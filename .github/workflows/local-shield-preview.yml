@@ -1,7 +1,7 @@
 name: Local Shield preview checks
 on:
   push:
-    branches: [feature/shield-local-windows]
+    branches: [feature/shield-local-windows, feature/shield-levels]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,37 @@ jobs:
       - name: Run native tests (no system hosts writes)
         working-directory: native
         run: go test ./...
+  real-system:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/build-blocklist.py shield-dist/blocklist.bin
+      - name: Check the real lists
+        shell: bash
+        working-directory: native
+        run: VEILNEST_BLOCKLIST="$PWD/../shield-dist/blocklist.bin" go test -run RealBlocklist -v ./...
+      - name: Block and restore through the real OS resolver (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          go -C native build -o ../veilnest-helper.exe .
+          python scripts/test-shield.py ./veilnest-helper.exe shield-dist/blocklist.bin
+      - name: Block and restore through the real OS resolver (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          go -C native build -o ../veilnest-helper .
+          sudo env GITHUB_ACTIONS=true "$(which python)" scripts/test-shield.py ./veilnest-helper shield-dist/blocklist.bin
   javascript-syntax:
     runs-on: ubuntu-latest
     steps:

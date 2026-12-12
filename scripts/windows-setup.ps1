@@ -58,6 +58,11 @@ if($Uninstall){
   $engine=Join-Path $root 'tools\wireguard.exe'
   if(-not (Test-Path -LiteralPath $engine)){$engine=Join-Path $programFiles 'WireGuard\wireguard.exe'}
   StopTunnel $engine
+  # Give every network adapter back its own DNS before the resolver disappears.
+  if(Test-Path -LiteralPath (Join-Path $root 'shield-state.json')){
+    & (Join-Path $root 'veilnest-helper.exe') shield-off $root
+    if($LASTEXITCODE -ne 0){throw 'Shield could not be safely removed; repair before uninstall'}
+  }
   # Restore only our own exact managed section before removing the helper.
   $hosts=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
   if((Test-Path -LiteralPath $hosts) -and (Select-String -LiteralPath $hosts -SimpleMatch '# BEGIN VEILNEST LOCAL SHIELD V1','# END VEILNEST LOCAL SHIELD V1' -Quiet)){
@@ -76,7 +81,8 @@ $arch=if(($env:PROCESSOR_ARCHITEW6432+' '+$env:PROCESSOR_ARCHITECTURE) -match 'A
 $resources=Join-Path $InstallDir 'resources'
 $binary=Join-Path $resources "native\$arch\veilnest-helper.exe"
 $archive=Join-Path $resources "engine\$arch.zip"
-if(-not (Test-Path -LiteralPath $binary) -or -not (Test-Path -LiteralPath $archive)){throw 'VPN components missing from installer'}
+$blocklist=Join-Path $resources 'shield\blocklist.bin'
+if(-not (Test-Path -LiteralPath $binary) -or -not (Test-Path -LiteralPath $archive) -or -not (Test-Path -LiteralPath $blocklist)){throw 'VPN components missing from installer'}
 # Authorize only the interactive Windows user whose session launched setup.
 $session=(Get-Process -Id $PID).SessionId
 $sids=@(Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" | ForEach-Object {(Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid} | Where-Object {$_} | Sort-Object -Unique)
@@ -98,6 +104,7 @@ try{
     if($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(?i)(^|,\s*)(CN|O)=WireGuard LLC(,|$)'){throw 'VPN engine signature verification failed'}
   }
   Copy-Item -LiteralPath $binary -Destination "$stage\veilnest-helper.exe"
+  Copy-Item -LiteralPath $blocklist -Destination "$stage\shield.bin"
   & "$stage\veilnest-helper.exe" init $stage
   if($LASTEXITCODE -ne 0){throw 'VPN service initialization failed'}
   Copy-Item -LiteralPath "$stage\token" -Destination "$stage\client\helper-token"
@@ -109,6 +116,8 @@ try{
   StopHelper
   $stopped=$true
   StopTunnel "$stage\tools\wireguard.exe"
+  # Carry the Shield level and saved DNS settings across updates.
+  if(Test-Path -LiteralPath "$root\shield-state.json"){Copy-Item -LiteralPath "$root\shield-state.json" -Destination "$stage\shield-state.json"}
   if(Test-Path -LiteralPath $root){
     $backup=Join-Path $programFiles ('VeilnestHelper-backup-'+[Guid]::NewGuid().ToString('N'))
     Move-Item -LiteralPath $root -Destination $backup

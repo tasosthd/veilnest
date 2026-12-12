@@ -161,7 +161,7 @@ func connect(c string, kill bool) error {
 			return e
 		}
 	}
-	if e := os.WriteFile(configPath(), []byte(c), 0600); e != nil {
+	if e := os.WriteFile(configPath(), []byte(tunnelDNS(c)), 0600); e != nil {
 		return errors.New("Cannot write protected config")
 	}
 	var e error
@@ -278,6 +278,22 @@ func run() error {
 				}
 			}
 			reply(200, result)
+		case "/shield-status":
+			reply(200, getShield())
+		case "/shield-set":
+			var req struct{ Level *int `json:"level"` }
+			d := json.NewDecoder(io.LimitReader(r.Body, 128))
+			d.DisallowUnknownFields()
+			if d.Decode(&req) != nil || req.Level == nil {
+				reply(400, map[string]string{"error": "Invalid Shield request"})
+				return
+			}
+			state, err := setShield(*req.Level)
+			if err != nil {
+				reply(500, map[string]string{"error": err.Error()})
+				return
+			}
+			reply(200, state)
 		case "/local-shield-status":
             state, err := getLocalShield()
             if err != nil { reply(500, map[string]string{"error": err.Error()}); return }
@@ -318,6 +334,7 @@ func run() error {
 			reply(404, map[string]string{"error": "Unknown action"})
 		}
 	})
+	go resumeShield()
 	go func() {
 		for range time.NewTicker(5 * time.Second).C {
 			mu.Lock()
@@ -347,6 +364,8 @@ func main() {
 		e = run()
 	case "recover":
 		e = stop()
+	case "shield-off":
+		e = shieldOff()
     case "local-shield-on":
         _, e = setLocalShield(true)
     case "local-shield-off":

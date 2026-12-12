@@ -1,0 +1,65 @@
+//go:build windows
+
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+const shieldSupported = true
+
+var adapterID = regexp.MustCompile(`^\{[0-9A-Fa-f-]{36}\}$`)
+
+func powershell(script string) (string, error) {
+	exe := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	return command(exe, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"+script)
+}
+
+func systemInterfaces() ([]netIface, error) {
+	out, err := powershell(`$base='HKLM:\SYSTEM\CurrentControlSet\Services'
+function words($s){@("$s" -split '[ ,]+' | Where-Object {$_})}
+$list=@(Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.Name -ne 'veilnest'} | ForEach-Object {
+ $g=$_.InterfaceGuid
+ $a=Get-ItemProperty "$base\Tcpip\Parameters\Interfaces\$g" -ErrorAction SilentlyContinue
+ $b=Get-ItemProperty "$base\Tcpip6\Parameters\Interfaces\$g" -ErrorAction SilentlyContinue
+ [pscustomobject]@{id=$g;static=@(words "$($a.NameServer),$($b.NameServer)");dhcp=@(words $a.DhcpNameServer)}
+})
+ConvertTo-Json -InputObject $list -Depth 3 -Compress`)
+	var list []netIface
+	if err != nil || json.Unmarshal([]byte(out), &list) != nil {
+		return nil, errors.New("Cannot read Windows network adapters")
+	}
+	return list, nil
+}
+
+func systemSetDNS(id string, servers []string) error {
+	if !adapterID.MatchString(id) {
+		return errors.New("Invalid network adapter")
+	}
+	var quoted []string
+	for _, s := range servers {
+		if net.ParseIP(s) == nil {
+			return errors.New("Invalid DNS server")
+		}
+		quoted = append(quoted, "'"+s+"'")
+	}
+	change := "-ResetServerAddresses"
+	if len(quoted) > 0 {
+		change = "-ServerAddresses @(" + strings.Join(quoted, ",") + ")"
+	}
+	// An adapter that no longer exists has nothing to change.
+	_, err := powershell(`$a=Get-NetAdapter -IncludeHidden | Where-Object {$_.InterfaceGuid -eq '` + id + `'} | Select-Object -First 1
+if($a){Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex ` + change + `}`)
+	if err != nil {
+		return errors.New("Windows could not change DNS settings")
+	}
+	return nil
+}
+
+func systemFlush() { _, _ = powershell("Clear-DnsClientCache") }
