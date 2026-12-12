@@ -45,17 +45,18 @@ try{
  assert.ok(worker.url().startsWith('chrome-extension://'),'Shield service worker did not load');
  const ready=await worker.evaluate(async()=>{
   for(let i=0;i<100;i++){
-   const [saved,rulesets]=await Promise.all([chrome.storage.local.get({rulesetReady:false}),chrome.declarativeNetRequest.getEnabledRulesets()]);
+   const [saved,rulesets]=await Promise.all([chrome.storage.local.get({rulesetReady:false,activeRuleCount:0}),chrome.declarativeNetRequest.getEnabledRulesets()]);
    if(saved.rulesetReady&&rulesets.some(id=>id.startsWith('veilnest_filters_')))return {rulesets,activeRuleCount:saved.activeRuleCount};
    await new Promise(resolve=>setTimeout(resolve,100));
   }
   return null;
  });
  assert.ok(ready&&ready.rulesets.includes('veilnest_filters_01'),'Shield background worker did not activate its guaranteed core ruleset: '+JSON.stringify(ready));
+ assert.ok(ready.activeRuleCount>0,'Shield reports zero active network rules: '+JSON.stringify(ready));
  console.log('Shield core ruleset active; stored rule count: '+String(ready.activeRuleCount));
  const page=await context.newPage();
  await page.goto('http://127.0.0.1:'+port+'/');
- await page.waitForSelector('#veilnest-shield-cosmetics',{timeout:10000});
+ await page.waitForSelector('#veilnest-shield-cosmetics',{state:'attached',timeout:10000});
  const result=await page.evaluate(async()=>{
   try{const response=await fetch('/blocked');return {blocked:false,status:response.status}}
   catch(error){return {blocked:true,error:String(error)}}
