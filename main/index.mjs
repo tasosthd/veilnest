@@ -1,6 +1,6 @@
 import {trayImage,trayPhaseFor,trayPng,taskbarOverlay} from './tray-icon.mjs';
 import {app,BrowserWindow,protocol,session,ipcMain,Menu,Tray,nativeImage,Notification,shell,globalShortcut,safeStorage,net,powerMonitor,nativeTheme} from 'electron';
-import updater from 'electron-updater';import {join,dirname,resolve,extname} from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';import {hostname,userInfo} from 'node:os';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {Tunnel,generateDeviceKey,updateReducer,isNewerStableRelease} from './core.mjs';import {createHelper} from './helper.mjs';
+import updater from 'electron-updater';import {join,dirname,resolve,extname} from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';import {readFile,writeFile,mkdir,rename,cp} from 'node:fs/promises';import {hostname,userInfo} from 'node:os';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {Tunnel,generateDeviceKey,updateReducer,isNewerStableRelease} from './core.mjs';import {createHelper} from './helper.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'), renderer=join(root,'renderer');const test=process.env.VEILNEST_E2E==='1'&&(!app.isPackaged||process.env.VEILNEST_PACKAGED_TEST_ONLY==='1'&&process.platform==='linux');
 protocol.registerSchemesAsPrivileged([{scheme:'veilnest',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 if(!app.requestSingleInstanceLock()){app.quit()}else{app.on('second-instance',()=>{show();if(ses)refresh()})}
@@ -69,6 +69,16 @@ async function setupMacShield(){
   return status.enabled?status:await service.localShieldSet(true);
  }finally{shieldSetupRunning=false;}
 }
+
+async function prepareBrowserShield(){
+ const source=app.isPackaged?join(process.resourcesPath,'shield-extension'):join(root,'browser-extension','dist');
+ const manifest=JSON.parse(await readFile(join(source,'manifest.json'),'utf8'));
+ if(manifest.manifest_version!==3||manifest.name!=='Veilnest Shield')throw Error('Veilnest Shield extension package is invalid');
+ const target=join(dir(),'Veilnest Shield');
+ await mkdir(target,{recursive:true});
+ await cp(source,target,{recursive:true,force:true});
+ return {path:target,version:manifest.version};
+}
 function register(){const handle=(name,fn)=>ipcMain.handle(name,async(e,args)=>{if(e.sender!==win?.webContents||e.senderFrame!==win.webContents.mainFrame||!e.senderFrame.url.startsWith('veilnest://app/'))throw Error('Forbidden sender');try{return {ok:true,value:await fn(args)}}catch(err){remember('Action failed: '+name);return {ok:false,error:String(err.message).slice(0,240)}}});
  handle('prototype-notify',a=>{if(!settings.prototypeMode||tunnel.state.phase!=='disconnected'||!['connected','disconnected'].includes(a?.phase)||typeof a.country!=='string'||a.country.length>80)return false;const next=a.phase==='connected';if(next===prototypeConnected)return true;prototypeConnected=next;trayMenu();if(!test&&Notification.isSupported())new Notification({title:'Veilnest',icon:nativeImage.createFromBuffer(trayPng(64,'brand')),body:next?'Connected to '+a.country+' — Prototype (no VPN protection)':'Prototype disconnected'}).show();return true});
  handle('bootstrap',async()=>({...await refresh(),settings,state:tunnel.state,update:updateState,platform:process.platform,version:app.getVersion(),test}));
@@ -93,6 +103,7 @@ function register(){const handle=(name,fn)=>ipcMain.handle(name,async(e,args)=>{
  handle('diagnostics',async()=>{const {dialog}=await import('electron');const {filePath,canceled}=await dialog.showSaveDialog(win,{defaultPath:'veilnest-diagnostics.json'});if(!canceled&&filePath)await writeFile(filePath,JSON.stringify({version:app.getVersion(),platform:process.platform,phase:tunnel.state.phase,events:log},null,2));return !canceled});
  handle('recover',async()=>tunnel.disconnect());
  const localShieldHelper=()=>createHelper(false);
+ handle('shield-extension-open',async()=>{const result=await prepareBrowserShield();const error=await shell.openPath(result.path);if(error)throw Error('Could not open Shield folder: '+error);return result});
  handle('local-shield-status',async()=>test||!['win32','darwin'].includes(process.platform)?{supported:false,enabled:false,domains:0}:localShieldHelper().localShieldStatus());
  handle('local-shield-setup',async()=>setupMacShield());
  handle('local-shield-set',async enabled=>{if(typeof enabled!=='boolean'||test||!['win32','darwin'].includes(process.platform))throw Error('Local Shield is unavailable');return localShieldHelper().localShieldSet(enabled)});

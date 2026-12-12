@@ -20,3 +20,5 @@ engine-dist/
 /renderer/logo.png
 
 /renderer/flags/
+
+/browser-extension/dist/
