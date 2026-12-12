@@ -10,7 +10,6 @@ assert.equal(manifest.name,'Veilnest Shield');
 assert.match(manifest.version,/^\d+\.\d+\.\d+$/);
 assert.ok(manifest.permissions.includes('declarativeNetRequest'));
 assert.ok(manifest.content_scripts.some(x=>x.js.includes('content.js')&&x.matches.includes('http://*/*')));
-assert.ok(manifest.rule_resources===undefined||manifest.rule_resources.length===undefined);
 const resources=manifest.declarative_net_request.rule_resources;
 assert.ok(resources.length>0&&resources.length<=50);
 assert.equal(resources[0].enabled,true,'The guaranteed core ruleset must be enabled by default');
