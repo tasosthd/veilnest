@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -100,6 +101,7 @@ func applyDNS() error {
 	}
 	sort.Strings(shieldConfig.Fallback)
 	shield.fallback.Store(append([]string{}, shieldConfig.Fallback...))
+	println(fmt.Sprintf("DIAG apply current=%+v pending=%v original=%v", interfaces, pending, shieldConfig.Original))
 	// Save before changing anything, so a crash can always be undone.
 	if err = writeShield(); err != nil {
 		return err
@@ -135,6 +137,7 @@ func restoreDNS() error {
 			targets[id] = true
 		}
 	}
+	println(fmt.Sprintf("DIAG restore saved=%+v current=%+v targets=%v", saved, interfaces, targets))
 	var failed error
 	for id := range targets {
 		servers, listed := current[id]
@@ -142,7 +145,9 @@ func restoreDNS() error {
 		if listed && !hasLoopback(servers) {
 			continue
 		}
-		if e := systemSetDNS(id, saved.Original[id]); e != nil {
+		e := systemSetDNS(id, saved.Original[id])
+		println(fmt.Sprintf("DIAG set %s %v -> %v", id, saved.Original[id], e))
+		if e != nil {
 			failed = e
 		}
 	}
