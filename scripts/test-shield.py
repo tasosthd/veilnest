@@ -1,5 +1,5 @@
 """End-to-end Shield check on a disposable CI runner: real helper, real OS resolver."""
-import json, os, shutil, socket, ssl, subprocess, sys, tempfile, time, urllib.request
+import json, os, shutil, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 assert os.environ.get("GITHUB_ACTIONS") == "true", "CI runner only: this changes system DNS"
 binary, database = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
@@ -41,8 +41,11 @@ def call(action, body=None):
     request = urllib.request.Request("https://127.0.0.1:47683/" + action, method="POST",
                                      data=json.dumps(body or {}).encode(),
                                      headers={"Authorization": "Bearer " + token})
-    with opener.open(request, timeout=40) as response:
-        return json.load(response)
+    try:
+        with opener.open(request, timeout=40) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"{action} failed: {error.read().decode()}")
 
 
 def start():

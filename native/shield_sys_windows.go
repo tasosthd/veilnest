@@ -3,6 +3,8 @@
 package main
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"net"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 )
 
 const shieldSupported = true
@@ -18,7 +21,12 @@ var adapterID = regexp.MustCompile(`^\{[0-9A-Fa-f-]{36}\}$`)
 
 func powershell(script string) (string, error) {
 	exe := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	return command(exe, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"+script)
+	// An encoded command keeps quotes intact through Windows argument parsing.
+	var encoded []byte
+	for _, unit := range utf16.Encode([]rune("$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';" + script)) {
+		encoded = binary.LittleEndian.AppendUint16(encoded, unit)
+	}
+	return command(exe, "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
 }
 
 func systemInterfaces() ([]netIface, error) {
