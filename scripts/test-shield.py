@@ -78,6 +78,9 @@ expect(resolves("doubleclick.net") and resolves("example.com"), "baseline resolv
 helper = start()
 try:
     state = call("shield-set", {"level": 1})
+    if windows:
+        print("DIAG registry", subprocess.check_output(["powershell", "-NoProfile", "-Command",
+              "Get-NetAdapter | ForEach-Object { $g=$_.InterfaceGuid; $p=Get-ItemProperty \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\$g\"; \"$($_.Name) $($_.Status) $g ns=[$($p.NameServer)] dhcp=[$($p.DhcpNameServer)]\" }"], text=True), flush=True)
     expect(state["running"] and state["domains"] > 1_000_000, f"Shield on, {state['domains']} domains")
     expect(not resolves("doubleclick.net"), "level 1 blocks an ad domain through the OS resolver")
     expect(resolves("example.com") and resolves("github.com"), "normal sites still resolve")
@@ -109,4 +112,8 @@ try:
 finally:
     helper.kill()
     subprocess.run([binary, "shield-off", root])
+    # A disposable runner must always get its DNS back, or it cannot report the result.
+    if windows:
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "Get-NetAdapter | Set-DnsClientServerAddress -ResetServerAddresses -ErrorAction SilentlyContinue"])
     shutil.rmtree(root, ignore_errors=True)
