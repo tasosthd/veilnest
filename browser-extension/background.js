@@ -1,5 +1,8 @@
 const RULESET_ID='veilnest_filters';
-async function reconcileProtection(){
+let reconcileInFlight=null;
+function reconcileProtection(){
+ if(reconcileInFlight)return reconcileInFlight;
+ reconcileInFlight=(async()=>{
  const saved=await chrome.storage.local.get({enabled:true});
  const enabled=saved.enabled!==false;
  const current=await chrome.declarativeNetRequest.getEnabledRulesets();
@@ -7,6 +10,8 @@ async function reconcileProtection(){
  if(enabled&&!active)await chrome.declarativeNetRequest.updateEnabledRulesets({enableRulesetIds:[RULESET_ID]});
  if(!enabled&&active)await chrome.declarativeNetRequest.updateEnabledRulesets({disableRulesetIds:[RULESET_ID]});
  await chrome.storage.local.set({rulesetReady:true,lastError:''});
+ })().finally(()=>{reconcileInFlight=null});
+ return reconcileInFlight;
 }
 chrome.runtime.onInstalled.addListener(async()=>{
  const saved=await chrome.storage.local.get('enabled');
