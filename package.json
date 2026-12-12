@@ -49,6 +49,10 @@
         "to": "install-helper.sh"
       },
       {
+        "from": "scripts/upgrade-helper.sh",
+        "to": "upgrade-helper.sh"
+      },
+      {
         "from": "tray-dist",
         "to": "tray"
       }
