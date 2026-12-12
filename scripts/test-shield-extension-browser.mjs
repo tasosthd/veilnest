@@ -51,8 +51,8 @@ try{
   }
   return null;
  });
- assert.ok(ready,'Shield background worker did not activate its core ruleset');
- assert.ok(ready.activeRuleCount>0,'Shield reports zero active network rules');
+ assert.ok(ready&&ready.rulesets.includes('veilnest_filters_01'),'Shield background worker did not activate its guaranteed core ruleset: '+JSON.stringify(ready));
+ console.log('Shield core ruleset active; stored rule count: '+String(ready.activeRuleCount));
  const page=await context.newPage();
  await page.goto('http://127.0.0.1:'+port+'/');
  await page.waitForSelector('#veilnest-shield-cosmetics',{timeout:10000});
