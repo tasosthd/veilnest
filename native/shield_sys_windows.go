@@ -76,13 +76,16 @@ func systemSetDNS(id string, servers []string) error {
 		}
 		quoted = append(quoted, "'"+s+"'")
 	}
-	change := "-ResetServerAddresses"
+	// Reset first: setting only IPv4 servers would leave ::1 behind on IPv6.
+	change := "Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses"
 	if len(quoted) > 0 {
-		change = "-ServerAddresses @(" + strings.Join(quoted, ",") + ")"
+		change += "\nSet-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @(" + strings.Join(quoted, ",") + ")"
 	}
 	// An adapter that no longer exists has nothing to change.
 	_, err := powershell(`$a=Get-NetAdapter -IncludeHidden | Where-Object {$_.InterfaceGuid -eq '` + id + `'} | Select-Object -First 1
-if($a -and (Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue)){Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex ` + change + `}`)
+if($a -and (Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue)){
+` + change + `
+}`)
 	if err != nil {
 		return errors.New("Windows could not change DNS settings. " + err.Error())
 	}

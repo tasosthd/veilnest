@@ -24,6 +24,13 @@ def resolves(name):
     return subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=60).returncode == 0
 
 
+def restored(label):
+    after = dns_settings()
+    if after != before:
+        print(f"--- before ---\n{before}\n--- after ---\n{after}")
+    expect(after == before, label)
+
+
 def expect(condition, label):
     print(("ok: " if condition else "FAIL: ") + label, flush=True)
     if not condition:
@@ -82,7 +89,7 @@ try:
     expect(resolves("example.com") and not resolves("doubleclick.net"), "protection resumes after a restart")
 
     call("shield-set", {"level": 0})
-    expect(dns_settings() == before, "original DNS settings restored")
+    restored("original DNS settings restored")
     expect(resolves("doubleclick.net") and resolves("example.com"), "resolution back to normal")
 
     # The uninstaller path: restore with the service already gone.
@@ -90,7 +97,7 @@ try:
     helper.kill()
     helper.wait()
     subprocess.check_call([binary, "shield-off", root])
-    expect(dns_settings() == before, "offline removal restores DNS")
+    restored("offline removal restores DNS")
     expect(resolves("example.com"), "resolution works after removal")
     print("Shield verified on this operating system.")
 finally:
