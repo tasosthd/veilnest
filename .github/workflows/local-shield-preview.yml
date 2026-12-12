@@ -1,0 +1,35 @@
+name: Local Shield preview checks
+on:
+  push:
+    branches: [feature/shield-local-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: Run native tests (no system hosts writes)
+        working-directory: native
+        run: go test ./...
+  javascript-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check main/index.mjs
+          node --check main/helper.mjs
+          node --check main/preload.cjs
+          node --check renderer/app.js
+          node --check test/electron.spec.mjs

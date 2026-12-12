@@ -58,6 +58,14 @@ if($Uninstall){
   $engine=Join-Path $root 'tools\wireguard.exe'
   if(-not (Test-Path -LiteralPath $engine)){$engine=Join-Path $programFiles 'WireGuard\wireguard.exe'}
   StopTunnel $engine
+  # Restore only our own exact managed section before removing the helper.
+  $hosts=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+  if((Test-Path -LiteralPath $hosts) -and (Select-String -LiteralPath $hosts -SimpleMatch '# BEGIN VEILNEST LOCAL SHIELD V1','# END VEILNEST LOCAL SHIELD V1' -Quiet)){
+    $helper=Join-Path $root 'veilnest-helper.exe'
+    if(-not (Test-Path -LiteralPath $helper)){throw 'Local Shield cleanup requires a repaired Veilnest installation'}
+    & $helper local-shield-off $root
+    if($LASTEXITCODE -ne 0){throw 'Local Shield could not be safely removed; repair before uninstall'}
+  }
   if(Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue){Unregister-ScheduledTask -TaskName $taskName -Confirm:$false}
   if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}
   exit 0

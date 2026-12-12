@@ -305,3 +305,5 @@ main.dashboard .location-tabs{order:2;margin:8px 0 0}
 .foundation-summary{padding:14px 15px}
 :root[data-theme] .connection-panel .connection-buttons .power{min-height:54px}
 @media(max-height:650px){:root[data-theme] .connection-panel[data-phase=connected] .power-wrap{width:76px;height:76px}:root[data-theme] .connection-panel[data-phase=connected]{padding-top:17px}:root[data-theme] .connection-panel[data-phase=connected] .foundation-summary{margin-top:12px;padding:8px 12px}:root[data-theme] .connection-panel[data-phase=connected] .connection-controls{margin-top:12px}}
+
+#local-shield-dialog{width:min(440px,calc(100vw - 48px));padding:0;border:1px solid var(--line);border-radius:20px;background:var(--side);color:var(--text);box-shadow:0 24px 80px #0006}#local-shield-dialog::backdrop{background:#100b1bb0;backdrop-filter:blur(4px)}#local-shield-status{font-weight:650;overflow-wrap:anywhere}#auth-local-shield{margin-top:5px}
